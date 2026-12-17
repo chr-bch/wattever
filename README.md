@@ -9,7 +9,7 @@ Build and ride structured workouts for the Wahoo Kickr Core 2 in your browser. W
 - Control the trainer over Bluetooth (FTMS) in ERG mode
 - Automatic pause when you stop pedaling, automatic reconnect after a dropped connection
 - Virtual speed and distance calculated from measured power
-- Download rides as TCX, for example to upload them to Strava manually
+- Save every ride to disk as TCX automatically, for example to upload them to Strava manually
 - Simulator for trying it out without a trainer
 
 ## Requirements
@@ -31,7 +31,20 @@ Sample workouts to import are in [`workouts/`](workouts).
 
 ## Data
 
-Workouts and rides are stored only in the browser's IndexedDB, tied to `http://localhost:5173`. They are not visible from another port or browser, and clearing the browser data deletes them. You can back up workouts with "Export all" and rides individually as TCX.
+Workouts and rides are stored in the browser's IndexedDB, tied to `http://localhost:5173`. The local server also saves a copy as plain files in `~/wattever-data`:
+
+```text
+workouts/   one JSON file per workout
+rides/      one JSON and one TCX file per ride
+deleted/    files of items you deleted in the app
+```
+
+- Rides are saved every 5 seconds while you ride, and immediately on a pause or a lost connection. After a crash, the TCX file contains the ride up to that point.
+- If the server is unreachable, the ride continues. Missing files are written once the server is back and the app is open.
+- If the browser data is gone, the app restores everything on the next start. You can restore individual missing items under "Settings".
+- Settings such as FTP and weight are stored only in the browser.
+
+To use a different folder, set `WATTEVER_DATA` before starting the server.
 
 ## Development
 

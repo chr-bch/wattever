@@ -4,7 +4,7 @@
   import { laps, summarize, type Ride } from '../lib/ride';
   import { toTcx } from '../lib/tcx';
 
-  let { ride, onback }: { ride: Ride; onback: () => void } = $props();
+  let { ride, folder, onback }: { ride: Ride; folder: string; onback: () => void } = $props();
   const total = $derived(summarize(ride.samples));
   const rounds = $derived(laps(ride.samples));
 
@@ -52,6 +52,7 @@
     </table>
   </section>
   <p class="muted">
+    {#if folder}The TCX file is saved automatically in <code>{folder}/rides</code>.{/if}
     You can upload the file at <a href="https://www.strava.com/upload/select" target="_blank" rel="noreferrer">strava.com/upload/select</a>.
   </p>
 </div>

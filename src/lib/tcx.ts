@@ -1,4 +1,4 @@
-import { laps, type Ride, type Sample } from './ride';
+import { laps, type Ride, type Sample } from './ride.ts';
 
 const escapeXml = (s: string) =>
   s

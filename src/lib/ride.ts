@@ -26,6 +26,29 @@ export interface Ride {
   samples: Sample[];
 }
 
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
+const isDate = (v: unknown) => typeof v === 'string' && !Number.isNaN(Date.parse(v));
+
+/** Checks the fields that display and TCX export rely on. */
+export function isRide(data: unknown): data is Ride {
+  return (
+    isObject(data) &&
+    typeof data.id === 'string' &&
+    isDate(data.startedAt) &&
+    isObject(data.workout) &&
+    typeof data.workout.name === 'string' &&
+    Array.isArray(data.workout.segments) &&
+    Array.isArray(data.samples) &&
+    data.samples.every(
+      (s) =>
+        isObject(s) &&
+        isDate(s.time) &&
+        (s.cadence === null || Number.isFinite(s.cadence)) &&
+        [s.segment, s.power, s.speed, s.distance].every(Number.isFinite),
+    )
+  );
+}
+
 export interface Summary {
   seconds: number;
   distance: number;

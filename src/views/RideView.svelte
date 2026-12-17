@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
+  import type { Backup } from '../lib/backup';
   import { put } from '../lib/db';
   import { formatDuration, formatKm, formatKmh } from '../lib/format';
   import { Player, type Snapshot } from '../lib/player';
@@ -14,10 +15,11 @@
     workout: Workout;
     trainer: Trainer;
     settings: Settings;
+    backup: Backup;
     /** null if nothing was recorded */
     onfinish: (ride: Ride | null) => void;
   }
-  let { workout, trainer, settings, onfinish }: Props = $props();
+  let { workout, trainer, settings, backup, onfinish }: Props = $props();
 
   const player = untrack(() => new Player(workout, trainer, settings));
   let snap = $state.raw<Snapshot>(player.tick());
@@ -25,6 +27,8 @@
   let sound = $state(untrack(() => settings.sound));
   let pedaling = $state(true);
   let saveError = $state('');
+  /** At most this much is lost if the browser or computer crashes */
+  const SAVE_EVERY_SECONDS = 5;
   let savedAt = 0;
   let done = false;
 
@@ -53,6 +57,8 @@
   }
 
   async function save() {
+    if (!player.ride.samples.length) return;
+    void backup.save('rides', player.ride);
     try {
       await put('rides', player.ride);
       saveError = '';
@@ -65,7 +71,7 @@
     if (done) return;
     done = true;
     if (snap.phase !== 'finished') player.finish();
-    if (player.ride.samples.length) await save();
+    await save();
     onfinish(player.ride.samples.length ? player.ride : null);
   }
 
@@ -84,7 +90,9 @@
       if (snap.current.index !== before.current.index) beep(880, 0.5);
       else if (left <= 3 && left !== Math.ceil(before.current.remaining)) beep(440, 0.15);
     }
-    if (sampleCount - savedAt >= 10) {
+    // Save right away when the ride stops, for example on a pause or a lost connection
+    const stopped = before.phase === 'running' && snap.phase !== 'running';
+    if (stopped || Math.abs(sampleCount - savedAt) >= SAVE_EVERY_SECONDS) {
       savedAt = sampleCount;
       void save();
     }
@@ -119,6 +127,8 @@
     };
     void keepAwake();
     document.addEventListener('visibilitychange', keepAwake);
+    const leave = () => void save();
+    window.addEventListener('pagehide', leave);
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener('beforeunload', warn);
     return () => {
@@ -126,6 +136,7 @@
       void lock?.release();
       void audio.close();
       document.removeEventListener('visibilitychange', keepAwake);
+      window.removeEventListener('pagehide', leave);
       window.removeEventListener('beforeunload', warn);
     };
   });

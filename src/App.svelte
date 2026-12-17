@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { Backup } from './lib/backup';
   import { getAll, put, remove } from './lib/db';
   import { FtmsTrainer } from './lib/ftms';
   import { EASY_WATTS } from './lib/player';
@@ -30,6 +31,8 @@
   let connecting = $state(false);
   let connectError = $state('');
   let storageError = $state('');
+  let backupError = $state('');
+  let backupFolder = $state('');
   let loaded = $state(false);
   /** Workout to start as soon as a trainer is connected */
   let queued = $state.raw<Workout | null>(null);
@@ -44,28 +47,58 @@
   const stored = (action: Promise<unknown>) =>
     action.catch((e: Error) => (storageError = `Saving failed: ${e.message}`));
 
-  onMount(async () => {
+  const backup = new Backup((error) => {
+    backupError = error;
+    backupFolder = backup.folder;
+  });
+
+  /** Brings back items that only exist in the backup folder. Returns how many. */
+  async function restore(): Promise<number> {
+    const found = await backup.missing(workouts, rides);
+    await Promise.all([...found.workouts.map((w) => put('workouts', w)), ...found.rides.map((r) => put('rides', r))]);
+    workouts = [...workouts, ...found.workouts];
+    rides = [...rides, ...found.rides];
+    return found.workouts.length + found.rides.length;
+  }
+
+  onMount(() => {
+    void load();
+    // Ask the browser not to evict the database when disk space runs low
+    void navigator.storage?.persist?.();
+    const retry = setInterval(() => {
+      if (loaded && (backupError || backup.hasPending)) void backup.sync(workouts, rides);
+    }, 30_000);
+    return () => clearInterval(retry);
+  });
+
+  async function load() {
     try {
       [workouts, rides] = await Promise.all([getAll('workouts'), getAll('rides')]);
+      // Empty browser, for example after clearing its data: bring everything back
+      if (!workouts.length && !rides.length) await restore().catch(() => 0);
       if (!workouts.length && !localStorage.getItem('seeded')) saveWorkout(exampleWorkout());
       localStorage.setItem('seeded', '1');
     } catch (e) {
       storageError = `Could not read saved data: ${(e as Error).message}`;
     }
     loaded = true;
-  });
+    void backup.sync(workouts, rides);
+  }
 
   function saveWorkout(w: Workout) {
     workouts = [...workouts.filter((o) => o.id !== w.id), w];
     void stored(put('workouts', w));
+    void backup.save('workouts', w);
   }
   function removeWorkout(id: string) {
     workouts = workouts.filter((w) => w.id !== id);
     void stored(remove('workouts', id));
+    void backup.remove('workouts', id);
   }
   function removeRide(id: string) {
     rides = rides.filter((r) => r.id !== id);
     void stored(remove('rides', id));
+    void backup.remove('rides', id);
   }
   function changeSettings(s: Settings) {
     settings = s;
@@ -117,6 +150,7 @@
       return;
     }
     rides = [...rides.filter((r) => r.id !== ride.id), ride];
+    void stored(put('rides', ride));
     view = { name: 'summary', id: ride.id };
   }
   function go(name: (typeof nav)[number][0]) {
@@ -142,6 +176,7 @@
 
 <main>
   {#if storageError}<p role="alert">⚠ {storageError}</p>{/if}
+  {#if backupError}<p role="alert">⚠ Backup to disk failed, retrying: {backupError}. Is the Wattever server still running?</p>{/if}
   {#if !loaded}
     <p class="muted">Loading …</p>
   {:else if view.name === 'workouts'}
@@ -153,18 +188,18 @@
       <Editor {workout} {settings} onsave={saveWorkout} onback={() => go('workouts')} onstart={start} />
     {/if}
   {:else if view.name === 'ride'}
-    <RideView workout={view.workout} trainer={view.trainer} {settings} onfinish={finished} />
+    <RideView workout={view.workout} trainer={view.trainer} {settings} {backup} onfinish={finished} />
   {:else if view.name === 'rides'}
     <RideList {rides} onopen={(id) => (view = { name: 'summary', id })} onremove={removeRide} />
   {:else if view.name === 'summary'}
     {@const id = view.id}
     {@const ride = rides.find((r) => r.id === id)}
-    {#if ride}<RideSummary {ride} onback={() => go('rides')} />{/if}
+    {#if ride}<RideSummary {ride} folder={backupFolder} onback={() => go('rides')} />{/if}
   {:else if view.name === 'trainer'}
     {#if queued}<p class="queued">“{queued.name}” starts as soon as a trainer is connected.</p>{/if}
     <TrainerView {trainer} {connecting} error={connectError} onconnect={connect} onsimulate={(n) => use(new SimulatedTrainer(n, syncStatus))} ondisconnect={disconnect} />
   {:else}
-    <SettingsView {settings} onchange={changeSettings} />
+    <SettingsView {settings} folder={backupFolder} onchange={changeSettings} onrestore={restore} />
   {/if}
 </main>
 

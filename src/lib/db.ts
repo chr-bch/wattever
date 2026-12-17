@@ -28,7 +28,7 @@ async function run<T>(
 ): Promise<T> {
   const db = await open();
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(store, mode);
+    const tx = db.transaction(store, mode, { durability: 'strict' }); // Wait until the data is on disk
     const req = action(tx.objectStore(store));
     tx.oncomplete = () => resolve(req.result);
     tx.onerror = tx.onabort = () => reject(tx.error ?? req.error);

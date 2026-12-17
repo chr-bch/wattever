@@ -1,4 +1,4 @@
-import { MAX_SECONDS } from './workout';
+import { MAX_SECONDS } from './workout.ts';
 
 export function formatDuration(seconds: number): string {
   const s = Math.max(0, Math.round(seconds));

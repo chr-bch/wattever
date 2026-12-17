@@ -1,7 +1,25 @@
 <script lang="ts">
   import { DEFAULTS, type Settings } from '../lib/settings';
 
-  let { settings, onchange }: { settings: Settings; onchange: (s: Settings) => void } = $props();
+  interface Props {
+    settings: Settings;
+    /** Backup folder, empty while the server is unreachable */
+    folder: string;
+    onchange: (s: Settings) => void;
+    onrestore: () => Promise<number>;
+  }
+  let { settings, folder, onchange, onrestore }: Props = $props();
+
+  let restored = $state('');
+  async function restore() {
+    restored = '';
+    try {
+      const count = await onrestore();
+      restored = count ? `${count} restored.` : 'Nothing missing.';
+    } catch (e) {
+      restored = `⚠ Restoring failed: ${(e as Error).message}`;
+    }
+  }
 
   type Key = 'ftp' | 'riderKg' | 'bikeKg' | 'crr' | 'cda';
   const basic: [Key, string, number, number, number][] = [
@@ -40,6 +58,15 @@
       <div class="stack">{#each advanced as f}{@render field(f)}{/each}</div>
     </details>
     <div><button onclick={() => onchange(DEFAULTS)}>Reset to defaults</button></div>
+  </section>
+  <section class="card stack">
+    <h2>Backup</h2>
+    {#if folder}
+      <p class="muted">Workouts and rides are saved automatically as files in <code>{folder}</code>, rides also as TCX. Deleted items are kept in the <code>deleted</code> folder.</p>
+      <div class="row"><button onclick={restore}>Restore missing items</button><span role="status">{restored}</span></div>
+    {:else}
+      <p class="muted">The backup folder is not available.</p>
+    {/if}
   </section>
 </div>
 
