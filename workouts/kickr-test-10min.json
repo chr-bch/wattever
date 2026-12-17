@@ -1,0 +1,8 @@
+{
+  "name": "Kickr test 10 min",
+  "segments": [
+    { "type": "steady", "watts": 100, "seconds": 240 },
+    { "type": "steady", "watts": 150, "seconds": 240 },
+    { "type": "ramp", "from": 150, "to": 100, "seconds": 120 }
+  ]
+}

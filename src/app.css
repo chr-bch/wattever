@@ -1,0 +1,58 @@
+:root {
+  color-scheme: dark;
+  --page: #0b0b0b;
+  --surface: #191919;
+  --raised: #242424;
+  --ink: #efefef;
+  --muted: #9c9c9c;
+  --grid: #303030;
+  --axis: #474747;
+  --plan: #338ced;
+  --actual: #e76624;
+  --accent: #1b64be;
+  --good: #0aac23;
+  --warning: #fbb315;
+  --critical: #dc3c3d;
+  font: 16px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  background: var(--page);
+  color: var(--ink);
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+h1, h2 { margin: 0; line-height: 1.2; }
+h1 { font-size: 1.5rem; }
+h2 { font-size: 1.1rem; }
+p { margin: 0; }
+button, input { font: inherit; color: inherit; }
+button {
+  background: var(--raised);
+  border: 1px solid var(--axis);
+  border-radius: 8px;
+  padding: 0.45rem 0.85rem;
+  cursor: pointer;
+}
+button:hover:not(:disabled) { border-color: var(--muted); }
+button:disabled { opacity: 0.45; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+button.ghost { background: none; border-color: transparent; }
+button.ghost:hover:not(:disabled) { background: var(--raised); }
+input:not([type='checkbox']) {
+  background: var(--page);
+  border: 1px solid var(--axis);
+  border-radius: 6px;
+  padding: 0.4rem 0.55rem;
+}
+input[type='checkbox'] { width: 1.1rem; height: 1.1rem; accent-color: var(--plan); }
+:focus-visible { outline: 2px solid var(--plan); outline-offset: 2px; }
+.muted { color: var(--muted); }
+.card { background: var(--surface); border-radius: 12px; padding: 1.25rem; }
+.row { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+.stack { display: grid; gap: 1rem; }
+.spacer { flex: 1; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th { text-align: left; font-weight: 500; color: var(--muted); }
+th, td { padding: 0.45rem 0.5rem; border-bottom: 1px solid var(--grid); }
+.stats { display: flex; flex-wrap: wrap; gap: 0.75rem 2rem; }
+.stats div { display: grid; }
+.stats b { font-size: 1.5rem; font-weight: 600; }
+.stats span { color: var(--muted); font-size: 0.9rem; }

@@ -1,0 +1,196 @@
+<script lang="ts">
+  import { onMount, untrack } from 'svelte';
+  import { put } from '../lib/db';
+  import { formatDuration, formatKm, formatKmh } from '../lib/format';
+  import { Player, type Snapshot } from '../lib/player';
+  import Profile from '../lib/Profile.svelte';
+  import type { Ride } from '../lib/ride';
+  import type { Settings } from '../lib/settings';
+  import { SimulatedTrainer } from '../lib/simulator';
+  import type { Trainer } from '../lib/trainer';
+  import { endWatts, startWatts, totalSeconds, type Workout } from '../lib/workout';
+
+  interface Props {
+    workout: Workout;
+    trainer: Trainer;
+    settings: Settings;
+    /** null if nothing was recorded */
+    onfinish: (ride: Ride | null) => void;
+  }
+  let { workout, trainer, settings, onfinish }: Props = $props();
+
+  const player = untrack(() => new Player(workout, trainer, settings));
+  let snap = $state.raw<Snapshot>(player.tick());
+  let sampleCount = $state(0);
+  let sound = $state(untrack(() => settings.sound));
+  let pedaling = $state(true);
+  let saveError = $state('');
+  let savedAt = 0;
+  let done = false;
+
+  const total = $derived(totalSeconds(workout.segments));
+  const next = $derived(snap.current ? workout.segments[snap.current.index + 1] : undefined);
+  const banner = $derived(
+    snap.phase === 'paused'
+      ? 'Paused'
+      : snap.phase === 'waiting'
+        ? { start: 'Start pedaling to begin', idle: 'Stopped. Pedal to continue', disconnected: 'Connection lost, reconnecting …' }[
+            trainer.status === 'connected' && snap.reason === 'disconnected' ? 'idle' : snap.reason
+          ]
+        : '',
+  );
+
+  const audio = new AudioContext();
+  function beep(frequency: number, seconds: number) {
+    const osc = audio.createOscillator();
+    const gain = audio.createGain();
+    osc.frequency.value = frequency;
+    gain.gain.setValueAtTime(0.2, audio.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + seconds);
+    osc.connect(gain).connect(audio.destination);
+    osc.start();
+    osc.stop(audio.currentTime + seconds);
+  }
+
+  async function save() {
+    try {
+      await put('rides', player.ride);
+      saveError = '';
+    } catch (e) {
+      saveError = `Saving failed: ${(e as Error).message}`;
+    }
+  }
+
+  async function finish() {
+    if (done) return;
+    done = true;
+    if (snap.phase !== 'finished') player.finish();
+    if (player.ride.samples.length) await save();
+    onfinish(player.ride.samples.length ? player.ride : null);
+  }
+
+  function refresh() {
+    if (done) return;
+    const before = snap;
+    snap = player.tick();
+    sampleCount = player.ride.samples.length;
+    if (snap.phase === 'finished') {
+      if (sound) beep(880, 0.8);
+      void finish();
+      return;
+    }
+    if (sound && snap.phase === 'running' && snap.current && before.current) {
+      const left = Math.ceil(snap.current.remaining);
+      if (snap.current.index !== before.current.index) beep(880, 0.5);
+      else if (left <= 3 && left !== Math.ceil(before.current.remaining)) beep(440, 0.15);
+    }
+    if (sampleCount - savedAt >= 10) {
+      savedAt = sampleCount;
+      void save();
+    }
+  }
+
+  function act(action: () => void) {
+    action();
+    refresh();
+  }
+
+  function onkeydown(e: KeyboardEvent) {
+    if (e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement) return;
+    if (e.key === ' ') {
+      e.preventDefault();
+      act(() => player.togglePause());
+    } else if (e.key === '+') act(() => player.adjust(5));
+    else if (e.key === '-') act(() => player.adjust(-5));
+  }
+
+  onMount(() => {
+    const worker = new Worker(new URL('../lib/ticker.worker.ts', import.meta.url), { type: 'module' });
+    worker.onmessage = refresh;
+
+    let lock: WakeLockSentinel | undefined;
+    const keepAwake = async () => {
+      if (document.visibilityState !== 'visible') return;
+      try {
+        lock = await navigator.wakeLock.request('screen');
+      } catch {
+        // Not available everywhere; the ride continues without it.
+      }
+    };
+    void keepAwake();
+    document.addEventListener('visibilitychange', keepAwake);
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => {
+      worker.terminate();
+      void lock?.release();
+      void audio.close();
+      document.removeEventListener('visibilitychange', keepAwake);
+      window.removeEventListener('beforeunload', warn);
+    };
+  });
+</script>
+
+<svelte:window {onkeydown} />
+
+<div class="stack">
+  <div class="row">
+    <h1>{workout.name}</h1>
+    <span class="muted">{trainer.name}</span>
+    <span class="spacer"></span>
+    {#if trainer instanceof SimulatedTrainer}
+      <label class="row"><input type="checkbox" bind:checked={pedaling} onchange={() => (trainer.pedaling = pedaling)} /> Simulator pedals</label>
+    {/if}
+    <label class="row"><input type="checkbox" bind:checked={sound} /> Sound</label>
+  </div>
+
+  <div class="banner" class:active={banner} role="status">{banner}</div>
+  {#if saveError}<p role="alert">⚠ {saveError}</p>{/if}
+
+  <div class="hero">
+    <div class="card"><span>Target</span><b>{snap.target}<small> W</small></b></div>
+    <div class="card"><span>Power</span><b>{snap.power}<small> W</small></b></div>
+    <div class="card"><span>Segment ends in</span><b>{formatDuration(Math.ceil(snap.current?.remaining ?? 0))}</b></div>
+  </div>
+
+  <div class="card">
+    <Profile segments={workout.segments} samples={player.ride.samples} {sampleCount} cursor={snap.position} height={200} />
+    <p class="muted next">
+      {#if next}
+        Next: {startWatts(next)}{next.type === 'ramp' ? ` → ${endWatts(next)}` : ''} W, {formatDuration(next.seconds)}
+      {:else}
+        Last segment
+      {/if}
+    </p>
+  </div>
+
+  <div class="card stats">
+    <div><b>{snap.cadence === null ? '–' : Math.round(snap.cadence)}</b><span>rpm</span></div>
+    <div><b>{formatKmh(snap.speed)}</b><span>km/h</span></div>
+    <div><b>{formatKm(snap.distance, 2)}</b><span>km</span></div>
+    <div><b>{formatDuration(Math.floor(snap.elapsed))}</b><span>elapsed</span></div>
+    <div><b>{formatDuration(Math.ceil(total - snap.position))}</b><span>remaining</span></div>
+  </div>
+
+  <div class="row controls">
+    <button class="primary" onclick={() => act(() => player.togglePause())}>{snap.phase === 'paused' ? 'Resume' : 'Pause'}</button>
+    <button onclick={() => act(() => player.adjust(-5))}>−5 W</button>
+    <button onclick={() => act(() => player.adjust(5))}>+5 W</button>
+    {#if snap.offset}<span class="muted">{snap.offset > 0 ? '+' : ''}{snap.offset} W adjusted</span>{/if}
+    <span class="spacer"></span>
+    <button onclick={() => act(() => player.skip())}>Skip segment</button>
+    <button onclick={() => confirm('End the ride?') && finish()}>End ride</button>
+  </div>
+</div>
+
+<style>
+  .hero { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; }
+  .hero .card { display: grid; }
+  .hero span { color: var(--muted); }
+  .hero b { font-size: clamp(3.5rem, 9vw, 6.5rem); line-height: 1.05; font-weight: 650; }
+  .hero small { font-size: 0.35em; font-weight: 500; color: var(--muted); }
+  .banner { min-height: 2.75rem; display: grid; place-items: center; border-radius: 8px; font-weight: 600; }
+  .banner.active { background: var(--raised); border: 1px solid var(--warning); }
+  .next { margin-top: 0.5rem; }
+  .controls button { padding: 0.8rem 1.3rem; font-size: 1.1rem; }
+</style>

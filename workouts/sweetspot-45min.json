@@ -1,0 +1,13 @@
+{
+  "name": "Sweetspot 3 × 8 min",
+  "segments": [
+    { "type": "ramp", "from": 125, "to": 195, "seconds": 360 },
+    { "type": "steady", "watts": 155, "seconds": 60 },
+    { "type": "steady", "watts": 240, "seconds": 480 },
+    { "type": "steady", "watts": 155, "seconds": 180 },
+    { "type": "steady", "watts": 240, "seconds": 480 },
+    { "type": "steady", "watts": 155, "seconds": 180 },
+    { "type": "steady", "watts": 240, "seconds": 480 },
+    { "type": "ramp", "from": 160, "to": 110, "seconds": 480 }
+  ]
+}

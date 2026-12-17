@@ -1,0 +1,15 @@
+node_modules
+dist
+coverage
+*.log
+*.tsbuildinfo
+.env*
+.DS_Store
+.vscode
+.idea
+.claude/settings.local.json
+
+# Exported rides and trainer logs
+*.tcx
+kickr-log*.txt
+wattever-workouts*.json
