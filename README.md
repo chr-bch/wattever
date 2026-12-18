@@ -9,7 +9,8 @@ Build and ride structured workouts for the Wahoo Kickr Core 2 in your browser. W
 - Control the trainer over Bluetooth (FTMS) in ERG mode
 - Automatic pause when you stop pedaling, automatic reconnect after a dropped connection
 - Virtual speed and distance calculated from measured power
-- Save every ride to disk as TCX automatically, for example to upload them to Strava manually
+- Save every ride to disk as TCX automatically
+- Open the Strava upload page with the workout name copied, ready to paste as the title
 - Simulator for trying it out without a trainer
 
 ## Requirements
