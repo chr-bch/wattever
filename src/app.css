@@ -8,7 +8,15 @@
   --grid: #303030;
   --axis: #474747;
   --plan: #338ced;
-  --actual: #e76624;
+  --actual: #f4f4f4;
+  /* Power zones, checked for color vision deficiency against --surface */
+  --z1: #338ced;
+  --z2: #2fb344;
+  --z3: #e8c020;
+  --z4: #e87d14;
+  --z5: #ff4f8b;
+  --z6: #c8261c;
+  --z7: #7f1d3f;
   --accent: #1b64be;
   --good: #0aac23;
   --warning: #fbb315;

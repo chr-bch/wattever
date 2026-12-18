@@ -51,7 +51,7 @@ export class Player {
   constructor(
     workout: Workout,
     private readonly trainer: Trainer,
-    private readonly rider: RiderSettings,
+    private readonly rider: RiderSettings & { ftp?: number },
   ) {
     this.total = totalSeconds(workout.segments);
     this.last = trainer.now();
@@ -60,6 +60,7 @@ export class Player {
       workout,
       startedAt: new Date(this.last).toISOString(),
       simulated: trainer.kind === 'simulator',
+      ...(rider.ftp ? { ftp: rider.ftp } : {}),
       completed: false,
       samples: [],
     };

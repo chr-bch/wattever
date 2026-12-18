@@ -165,7 +165,7 @@
   </div>
 
   <div class="card">
-    <Profile segments={workout.segments} samples={player.ride.samples} {sampleCount} cursor={snap.position} height={200} />
+    <Profile segments={workout.segments} samples={player.ride.samples} {sampleCount} cursor={snap.position} height={200} ftp={settings.ftp} />
     <p class="muted next">
       {#if next}
         Next: {startWatts(next)}{next.type === 'ramp' ? ` → ${endWatts(next)}` : ''} W, {formatDuration(next.seconds)}

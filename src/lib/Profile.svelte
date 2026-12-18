@@ -2,6 +2,7 @@
   import { formatDuration } from './format';
   import type { Sample } from './ride';
   import { endWatts, positionAt, startWatts, totalSeconds, type Segment } from './workout';
+  import { rampStops, ZONES, zoneOf } from './zones';
 
   interface Props {
     segments: Segment[];
@@ -12,12 +13,18 @@
     selected?: Set<string>;
     onselect?: (id: string, additive: boolean) => void;
     height?: number;
+    /** Colors blocks by power zone. Without it, all blocks are blue. */
+    ftp?: number;
+    /** Shows which color belongs to which zone */
+    zoneLegend?: boolean;
   }
-  let { segments, samples = [], sampleCount = 0, cursor = null, selected, onselect, height = 220 }: Props = $props();
+  let { segments, samples = [], sampleCount = 0, cursor = null, selected, onselect, height = 220, ftp, zoneLegend = false }: Props = $props();
+  const uid = $props.id();
 
   const pad = { top: 10, right: 8, bottom: 24, left: 44 };
   let width = $state(800);
   let hover = $state<number | null>(null);
+  let tipWidth = $state(0);
 
   const total = $derived(Math.max(1, totalSeconds(segments)));
   const measuredMax = $derived(sampleCount ? samples.reduce((m, s) => Math.max(m, s.power), 0) : 0);
@@ -42,8 +49,14 @@
       t += s.seconds;
       // 2 px gap between blocks, while very short segments stay visible
       const x1 = Math.max(x0 + 1, x(t) - 2);
+      const from = startWatts(s);
+      const to = endWatts(s);
+      // Ramps crossing a zone limit get a gradient with hard edges, in chart coordinates
+      const stops = ftp && from !== to ? rampStops(from, to, ftp) : null;
       return {
         id: s.id,
+        fill: !ftp ? 'var(--plan)' : stops && stops.length > 2 ? `url(#${uid}-${s.id})` : zoneOf(from, ftp).color,
+        gradient: stops && stops.length > 2 ? { x0, x1: Math.max(x0 + 1, x(t)), stops } : null,
         hit: { x: x0, width: Math.max(1, x(t) - x0) },
         d: `M${x0},${base}L${x0},${y(startWatts(s))}L${x1},${y(endWatts(s))}L${x1},${base}Z`,
       };
@@ -67,7 +80,8 @@
     if (!p) return null;
     const second = Math.floor(hover) + 1;
     const sample = sampleCount ? samples.find((s) => Math.round(s.position) === second) : undefined;
-    return { x: x(hover), watts: Math.round(p.watts), index: p.index, power: sample?.power };
+    const zone = ftp ? `${Math.round((p.watts / ftp) * 100)} % FTP · ${zoneOf(p.watts, ftp).name} ${zoneOf(p.watts, ftp).label}` : '';
+    return { x: x(hover), watts: Math.round(p.watts), index: p.index, length: p.segment.seconds, zone, power: sample?.power };
   });
 
   function move(e: PointerEvent & { currentTarget: SVGSVGElement }) {
@@ -77,10 +91,16 @@
 </script>
 
 <div class="profile">
-  {#if sampleCount}
+  {#if sampleCount || (zoneLegend && ftp)}
     <div class="legend">
-      <span><i style="background: var(--plan)"></i>Planned</span>
-      <span><i class="line"></i>Measured</span>
+      {#if zoneLegend && ftp}
+        {#each ZONES as z, i}
+          <span><i style:background={z.color}></i>{z.name} {i ? `${ZONES[i - 1]!.upTo + 1}` : '0'}{z.upTo === Infinity ? '+ %' : `–${z.upTo} %`}</span>
+        {/each}
+      {:else}
+        <span><i style="background: var(--plan)"></i>Planned</span>
+      {/if}
+      {#if sampleCount}<span><i class="line"></i>Measured</span>{/if}
     </div>
   {/if}
   <div class="plot" bind:clientWidth={width}>
@@ -99,8 +119,17 @@
       {#each xTicks as t}
         <text x={x(t)} y={height - 6} text-anchor={t === 0 ? 'start' : t === total ? 'end' : 'middle'}>{formatDuration(t)}</text>
       {/each}
+      <defs>
+        {#each blocks as b (b.id)}
+          {#if b.gradient}
+            <linearGradient id="{uid}-{b.id}" gradientUnits="userSpaceOnUse" x1={b.gradient.x0} x2={b.gradient.x1} y1="0" y2="0">
+              {#each b.gradient.stops as stop}<stop offset={stop.offset} style:stop-color={stop.color} />{/each}
+            </linearGradient>
+          {/if}
+        {/each}
+      </defs>
       {#each blocks as b (b.id)}
-        <path d={b.d} fill="var(--plan)" opacity={sampleCount || (selected?.size && !selected.has(b.id)) ? 0.5 : 1} />
+        <path d={b.d} fill={b.fill} opacity={sampleCount || (selected?.size && !selected.has(b.id)) ? 0.5 : 1} />
         {#if onselect}
           <!-- The table below offers the same selection by keyboard -->
           <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
@@ -123,9 +152,11 @@
       {/if}
     </svg>
     {#if tip && hover !== null}
-      <div class="tip" style:left="{Math.min(Math.max(tip.x, 80), width - 80)}px">
+      <!-- Keep the whole tooltip inside the chart, also at the edges -->
+      <div class="tip" bind:clientWidth={tipWidth} style:left="{Math.min(Math.max(tip.x, tipWidth / 2 + 2), width - tipWidth / 2 - 2)}px">
         <b>{tip.watts} W</b>{#if tip.power !== undefined}&nbsp;· measured <b>{tip.power} W</b>{/if}
-        <div class="muted">Segment {tip.index + 1} · {formatDuration(hover)}</div>
+        {#if tip.zone}&nbsp;· {tip.zone}{/if}
+        <div class="muted">Segment {tip.index + 1} · length {formatDuration(tip.length)} · at {formatDuration(hover)}</div>
       </div>
     {/if}
   </div>

@@ -80,7 +80,7 @@
         <button onclick={() => onedit(w.id)}>Edit</button>
         <button class="primary" disabled={!w.segments.length} onclick={() => onstart(w)}>Start</button>
       </div>
-      {#if segments.length}<Profile {segments} height={130} />{/if}
+      {#if segments.length}<Profile {segments} height={130} ftp={settings.ftp} />{/if}
     </section>
   {:else}
     <p class="muted">No workouts yet. Get started with “New workout”.</p>

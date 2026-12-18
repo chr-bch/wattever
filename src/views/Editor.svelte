@@ -182,7 +182,7 @@
       <div><b>{Math.round((averageWatts(ridden) / settings.ftp) * 100)} %</b><span>of FTP {settings.ftp} W</span></div>
       <div><b>{formatKm(estimateDistance(ridden, settings))} km</b><span>estimated</span></div>
     </div>
-    {#if segments.length}<Profile segments={ridden} {selected} onselect={select} />{/if}
+    {#if segments.length}<Profile segments={ridden} {selected} onselect={select} ftp={settings.ftp} zoneLegend />{/if}
     {#if unit === 'ftp'}<p class="muted">Values are percent of your FTP. If you change your FTP in the settings, the workout adapts.</p>{/if}
   </section>
 

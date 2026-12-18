@@ -197,7 +197,7 @@
   {:else if view.name === 'summary'}
     {@const id = view.id}
     {@const ride = rides.find((r) => r.id === id)}
-    {#if ride}<RideSummary {ride} folder={backupFolder} onback={() => go('rides')} />{/if}
+    {#if ride}<RideSummary {ride} folder={backupFolder} ftp={settings.ftp} onback={() => go('rides')} />{/if}
   {:else if view.name === 'trainer'}
     {#if queued}<p class="queued">“{queued.name}” starts as soon as a trainer is connected.</p>{/if}
     <TrainerView {trainer} {connecting} error={connectError} onconnect={connect} onsimulate={(n) => use(new SimulatedTrainer(n, syncStatus))} ondisconnect={disconnect} />

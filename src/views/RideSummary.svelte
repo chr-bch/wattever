@@ -4,7 +4,14 @@
   import { laps, summarize, type Ride } from '../lib/ride';
   import { toTcx } from '../lib/tcx';
 
-  let { ride, folder, onback }: { ride: Ride; folder: string; onback: () => void } = $props();
+  interface Props {
+    ride: Ride;
+    folder: string;
+    /** Used for zones of older rides that did not store their FTP */
+    ftp: number;
+    onback: () => void;
+  }
+  let { ride, folder, ftp, onback }: Props = $props();
   const total = $derived(summarize(ride.samples));
   const rounds = $derived(laps(ride.samples));
 
@@ -54,7 +61,7 @@
       <div><b>{total.maxPower} W</b><span>Max power</span></div>
       <div><b>{total.avgCadence === null ? '–' : Math.round(total.avgCadence)}</b><span>Ø cadence (rpm)</span></div>
     </div>
-    <Profile segments={ride.workout.segments} samples={ride.samples} sampleCount={ride.samples.length} />
+    <Profile segments={ride.workout.segments} samples={ride.samples} sampleCount={ride.samples.length} ftp={ride.ftp ?? ftp} zoneLegend />
   </section>
   <section class="card">
     <table>

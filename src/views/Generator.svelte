@@ -83,7 +83,7 @@
       <button onclick={() => take(false)}>Save</button>
       <button class="primary" onclick={() => take(true)}>Save and start</button>
     </div>
-    <Profile segments={result.segments} height={160} />
+    <Profile segments={result.segments} height={160} ftp={settings.ftp} />
   {/if}
 </section>
 

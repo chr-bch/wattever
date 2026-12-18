@@ -21,6 +21,8 @@ export interface Ride {
   workout: Workout;
   startedAt: string;
   simulated: boolean;
+  /** FTP at the time of the ride. Missing in older rides. */
+  ftp?: number;
   /** false while the ride is in progress or if it ended in a crash */
   completed: boolean;
   samples: Sample[];
