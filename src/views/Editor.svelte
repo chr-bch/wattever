@@ -4,7 +4,18 @@
   import { estimateDistance } from '../lib/physics';
   import Profile from '../lib/Profile.svelte';
   import type { Settings } from '../lib/settings';
-  import { averageWatts, endWatts, MAX_WATTS, newId, totalSeconds, type Segment, type Workout } from '../lib/workout';
+  import {
+    averageWatts,
+    convertSegments,
+    endWatts,
+    inWatts,
+    maxValue,
+    newId,
+    totalSeconds,
+    type Segment,
+    type Unit,
+    type Workout,
+  } from '../lib/workout';
 
   interface Props {
     workout: Workout;
@@ -15,8 +26,10 @@
   }
   let { workout, settings, onsave, onback, onstart }: Props = $props();
 
-  type Draft = Pick<Workout, 'name' | 'segments'>;
-  let draft = $state.raw<Draft>(untrack(() => ({ name: workout.name, segments: workout.segments })));
+  type Draft = Pick<Workout, 'name' | 'segments'> & { unit: Unit };
+  let draft = $state.raw<Draft>(
+    untrack(() => ({ name: workout.name, unit: workout.unit ?? 'watts', segments: workout.segments })),
+  );
   let undoStack = $state.raw<Draft[]>([]);
   let redoStack = $state.raw<Draft[]>([]);
   let selected = $state.raw(new Set<string>());
@@ -25,7 +38,13 @@
   let dropAt = $state<number | null>(null);
 
   const segments = $derived(draft.segments);
+  const unit = $derived(draft.unit);
+  const max = $derived(maxValue(unit));
+  const step = $derived(unit === 'ftp' ? 1 : 5);
+  const label = $derived(unit === 'ftp' ? '%' : 'W');
   const current = $derived<Workout>({ ...workout, ...draft });
+  /** Watts with the current FTP, for chart and figures */
+  const ridden = $derived(inWatts(current, settings.ftp).segments);
 
   function apply(next: Draft) {
     draft = next;
@@ -53,14 +72,21 @@
     apply(next);
   }
 
+  /** Switches the unit and converts all values with the current FTP. Can be undone. */
+  function setUnit(next: Unit) {
+    if (next !== unit) commit({ unit: next, segments: convertSegments(segments, unit, next, settings.ftp) });
+  }
+
   function add(kind: 'steady' | 'up' | 'down') {
     const last = segments.at(-1);
-    const from = last ? endWatts(last) : kind === 'down' ? 180 : kind === 'up' ? 100 : 120;
+    const start = kind === 'down' ? 180 : kind === 'up' ? 100 : 120; // Watts for the first segment
+    const from = last ? endWatts(last) : unit === 'ftp' ? Math.round((start / settings.ftp) * 100) : start;
+    const change = unit === 'ftp' ? 30 : 80;
     const id = newId();
     const segment: Segment =
       kind === 'steady'
         ? { id, type: 'steady', watts: from, seconds: 300 }
-        : { id, type: 'ramp', from, to: kind === 'up' ? Math.min(MAX_WATTS, from + 80) : Math.max(0, from - 80), seconds: 300 };
+        : { id, type: 'ramp', from, to: kind === 'up' ? Math.min(max, from + change) : Math.max(0, from - change), seconds: 300 };
     commit({ segments: [...segments, segment] });
   }
 
@@ -69,7 +95,7 @@
   function setWatts(s: Segment, key: 'watts' | 'from' | 'to', input: HTMLInputElement) {
     const old = (s as unknown as Record<string, number>)[key]!;
     const n = input.value.trim() === '' ? NaN : Math.round(Number(input.value));
-    const value = Number.isFinite(n) ? Math.min(MAX_WATTS, Math.max(0, n)) : old;
+    const value = Number.isFinite(n) ? Math.min(max, Math.max(0, n)) : old;
     input.value = String(value);
     if (value !== old) replace({ ...s, [key]: value } as Segment);
   }
@@ -81,7 +107,7 @@
   function convert(s: Segment) {
     replace(
       s.type === 'steady'
-        ? { id: s.id, type: 'ramp', from: s.watts, to: Math.min(MAX_WATTS, s.watts + 50), seconds: s.seconds }
+        ? { id: s.id, type: 'ramp', from: s.watts, to: Math.min(max, s.watts + (unit === 'ftp' ? 20 : 50)), seconds: s.seconds }
         : { id: s.id, type: 'steady', watts: s.from, seconds: s.seconds },
     );
   }
@@ -140,6 +166,10 @@
         if (name !== draft.name) commit({ name });
       }}
     />
+    <div class="unit" role="group" aria-label="Power unit">
+      <button class:active={unit === 'watts'} aria-pressed={unit === 'watts'} onclick={() => setUnit('watts')}>W</button>
+      <button class:active={unit === 'ftp'} aria-pressed={unit === 'ftp'} onclick={() => setUnit('ftp')}>% FTP</button>
+    </div>
     <button onclick={undo} disabled={!undoStack.length}>Undo</button>
     <button onclick={redo} disabled={!redoStack.length}>Redo</button>
     <button class="primary" disabled={!segments.length} onclick={() => onstart(current)}>Start</button>
@@ -148,10 +178,12 @@
   <section class="card stack">
     <div class="stats">
       <div><b>{formatDuration(totalSeconds(segments))}</b><span>Duration</span></div>
-      <div><b>{Math.round(averageWatts(segments))} W</b><span>Average</span></div>
-      <div><b>{formatKm(estimateDistance(segments, settings))} km</b><span>estimated</span></div>
+      <div><b>{Math.round(averageWatts(ridden))} W</b><span>Average</span></div>
+      <div><b>{Math.round((averageWatts(ridden) / settings.ftp) * 100)} %</b><span>of FTP {settings.ftp} W</span></div>
+      <div><b>{formatKm(estimateDistance(ridden, settings))} km</b><span>estimated</span></div>
     </div>
-    {#if segments.length}<Profile {segments} {selected} onselect={select} />{/if}
+    {#if segments.length}<Profile segments={ridden} {selected} onselect={select} />{/if}
+    {#if unit === 'ftp'}<p class="muted">Values are percent of your FTP. If you change your FTP in the settings, the workout adapts.</p>{/if}
   </section>
 
   <section class="card stack">
@@ -210,11 +242,11 @@
               </td>
               <td>
                 {#if s.type === 'steady'}
-                  <input class="num" type="number" min="0" max={MAX_WATTS} step="5" aria-label="Watts" value={s.watts} onchange={(e) => setWatts(s, 'watts', e.currentTarget)} /> W
+                  <input class="num" type="number" min="0" {max} {step} aria-label="Power in {label}" value={s.watts} onchange={(e) => setWatts(s, 'watts', e.currentTarget)} /> {label}
                 {:else}
-                  <input class="num" type="number" min="0" max={MAX_WATTS} step="5" aria-label="From watts" value={s.from} onchange={(e) => setWatts(s, 'from', e.currentTarget)} />
+                  <input class="num" type="number" min="0" {max} {step} aria-label="From {label}" value={s.from} onchange={(e) => setWatts(s, 'from', e.currentTarget)} />
                   →
-                  <input class="num" type="number" min="0" max={MAX_WATTS} step="5" aria-label="To watts" value={s.to} onchange={(e) => setWatts(s, 'to', e.currentTarget)} /> W
+                  <input class="num" type="number" min="0" {max} {step} aria-label="To {label}" value={s.to} onchange={(e) => setWatts(s, 'to', e.currentTarget)} /> {label}
                 {/if}
               </td>
               <td><input class="dur" aria-label="Duration" value={formatDuration(s.seconds)} onchange={(e) => setSeconds(s, e.currentTarget)} /></td>
@@ -236,6 +268,10 @@
 </div>
 
 <style>
+  .unit { display: flex; }
+  .unit button:first-child { border-radius: 8px 0 0 8px; }
+  .unit button:last-child { border-radius: 0 8px 8px 0; margin-left: -1px; }
+  .unit button.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
   .name { flex: 1; min-width: 12rem; font-size: 1.25rem; font-weight: 600; }
   .num { width: 5.5rem; }
   .dur { width: 6rem; }

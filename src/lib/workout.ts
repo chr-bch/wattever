@@ -2,14 +2,39 @@ export type Segment =
   | { id: string; type: 'steady'; watts: number; seconds: number }
   | { id: string; type: 'ramp'; from: number; to: number; seconds: number };
 
+/** Unit of the power values in the segments */
+export type Unit = 'watts' | 'ftp';
+
 export interface Workout {
   id: string;
   name: string;
+  /** 'ftp': values are percent of FTP and follow FTP changes. Missing in older data, which means watts. */
+  unit?: Unit;
   segments: Segment[];
   updatedAt: string;
 }
 
 export const MAX_WATTS = 1000;
+export const MAX_PERCENT = 400;
+export const maxValue = (unit: Unit) => (unit === 'ftp' ? MAX_PERCENT : MAX_WATTS);
+
+/** Converts power values between watts and percent of FTP, rounded to whole numbers. */
+export function convertSegments(segs: Segment[], from: Unit, to: Unit, ftp: number): Segment[] {
+  if (from === to) return segs;
+  const value = (v: number) => {
+    const converted = Math.round(to === 'ftp' ? (v / ftp) * 100 : (v * ftp) / 100);
+    return Math.min(maxValue(to), converted);
+  };
+  return segs.map((s) =>
+    s.type === 'steady' ? { ...s, watts: value(s.watts) } : { ...s, from: value(s.from), to: value(s.to) },
+  );
+}
+
+/** The workout with all values in watts, as it is ridden with this FTP. */
+export function inWatts(w: Workout, ftp: number): Workout {
+  if (w.unit !== 'ftp') return w;
+  return { ...w, unit: 'watts', segments: convertSegments(w.segments, 'ftp', 'watts', ftp) };
+}
 export const MAX_SECONDS = 6 * 3600;
 
 export const newId = () => crypto.randomUUID();
@@ -60,21 +85,26 @@ export function parseWorkout(data: unknown): Workout {
   if (!d || typeof d.name !== 'string' || !Array.isArray(d.segments)) {
     throw new Error('This is not a Wattever workout file.');
   }
+  if (d.unit !== undefined && d.unit !== 'watts' && d.unit !== 'ftp') throw new Error('Unknown power unit.');
+  const unit: Unit = d.unit ?? 'watts';
+  const max = maxValue(unit);
   const segments = d.segments.map((raw: unknown, i): Segment => {
     const s = (raw ?? {}) as Record<string, unknown>;
     const seconds = clampInt(s.seconds, 1, MAX_SECONDS);
     if (seconds !== null && s.type === 'steady') {
-      const watts = clampInt(s.watts, 0, MAX_WATTS);
+      const watts = clampInt(s.watts, 0, max);
       if (watts !== null) return { id: newId(), type: 'steady', watts, seconds };
     }
     if (seconds !== null && s.type === 'ramp') {
-      const from = clampInt(s.from, 0, MAX_WATTS);
-      const to = clampInt(s.to, 0, MAX_WATTS);
+      const from = clampInt(s.from, 0, max);
+      const to = clampInt(s.to, 0, max);
       if (from !== null && to !== null) return { id: newId(), type: 'ramp', from, to, seconds };
     }
     throw new Error(`Segment ${i + 1} is invalid.`);
   });
-  return { id: newId(), name: d.name.slice(0, 100), segments, updatedAt: new Date().toISOString() };
+  const name = d.name.slice(0, 100);
+  const updatedAt = new Date().toISOString();
+  return { id: newId(), name, ...(unit === 'ftp' ? { unit } : {}), segments, updatedAt };
 }
 
 export function exampleWorkout(): Workout {

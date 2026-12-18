@@ -8,7 +8,7 @@
   import { loadSettings, saveSettings, type Settings } from './lib/settings';
   import { SimulatedTrainer } from './lib/simulator';
   import type { Trainer, TrainerStatus } from './lib/trainer';
-  import { exampleWorkout, type Workout } from './lib/workout';
+  import { exampleWorkout, inWatts, type Workout } from './lib/workout';
   import Editor from './views/Editor.svelte';
   import RideList from './views/RideList.svelte';
   import RideSummary from './views/RideSummary.svelte';
@@ -107,11 +107,14 @@
 
   const syncStatus = () => (status = trainer?.status ?? 'disconnected');
 
+  /** Rides always use watts, worked out with the current FTP. The ride keeps these values. */
+  const ride = (w: Workout, t: Trainer): View => ({ name: 'ride', workout: inWatts(w, settings.ftp), trainer: t });
+
   function use(t: Trainer) {
     trainer = t;
     syncStatus();
     if (queued) {
-      view = { name: 'ride', workout: queued, trainer: t };
+      view = ride(queued, t);
       queued = null;
     }
   }
@@ -137,7 +140,7 @@
   }
 
   function start(w: Workout) {
-    if (trainer) view = { name: 'ride', workout: w, trainer };
+    if (trainer) view = ride(w, trainer);
     else {
       queued = w;
       view = { name: 'trainer' };

@@ -7,7 +7,7 @@ import { laps } from '../src/lib/ride';
 import { DEFAULTS } from '../src/lib/settings';
 import { toTcx } from '../src/lib/tcx';
 import type { Reading, Trainer, TrainerStatus } from '../src/lib/trainer';
-import { averageWatts, parseWorkout, positionAt, type Segment, type Workout } from '../src/lib/workout';
+import { averageWatts, convertSegments, inWatts, MAX_WATTS, parseWorkout, positionAt, type Segment, type Workout } from '../src/lib/workout';
 
 const segments: Segment[] = [
   { id: 'a', type: 'ramp', from: 100, to: 200, seconds: 60 },
@@ -184,5 +184,41 @@ describe('TCX', () => {
   });
   it('estimates a plausible distance', () => {
     expect(estimateDistance(segments, DEFAULTS)).toBeGreaterThan(400);
+  });
+});
+
+describe('Percent of FTP', () => {
+  const percent: Workout = {
+    id: 'p',
+    name: 'Percent',
+    unit: 'ftp',
+    segments: [
+      { id: 'a', type: 'ramp', from: 50, to: 75, seconds: 60 },
+      { id: 'b', type: 'steady', watts: 90, seconds: 30 },
+    ],
+    updatedAt: '',
+  };
+  it('rides percent workouts in watts with the current FTP', () => {
+    expect(inWatts(percent, 260).segments).toEqual([
+      { id: 'a', type: 'ramp', from: 130, to: 195, seconds: 60 },
+      { id: 'b', type: 'steady', watts: 234, seconds: 30 },
+    ]);
+    expect(inWatts(percent, 270).segments[1]).toMatchObject({ watts: 243 });
+    expect(inWatts(workout, 270)).toBe(workout);
+  });
+  it('converts between the units', () => {
+    expect(convertSegments(segments, 'watts', 'ftp', 200)).toEqual([
+      { id: 'a', type: 'ramp', from: 50, to: 100, seconds: 60 },
+      { id: 'b', type: 'steady', watts: 90, seconds: 30 },
+    ]);
+    expect(convertSegments(segments, 'watts', 'watts', 200)).toBe(segments);
+    expect(convertSegments([{ id: 'x', type: 'steady', watts: 300, seconds: 1 }], 'ftp', 'watts', 400)[0]).toMatchObject({ watts: MAX_WATTS });
+  });
+  it('imports and exports the unit, older files stay watts', () => {
+    expect(parseWorkout(JSON.parse(JSON.stringify(percent)))).toMatchObject({ unit: 'ftp', segments: [{ from: 50 }, { watts: 90 }] });
+    expect(parseWorkout(workout).unit).toBeUndefined();
+    expect(() => parseWorkout({ ...percent, unit: 'kcal' })).toThrow();
+    expect(() => parseWorkout({ ...workout, segments: [{ type: 'steady', watts: 1200, seconds: 10 }] })).toThrow();
+    expect(parseWorkout({ ...percent, segments: [{ type: 'steady', watts: 120, seconds: 10 }] }).segments[0]).toMatchObject({ watts: 120 });
   });
 });

@@ -4,7 +4,7 @@
   import { estimateDistance } from '../lib/physics';
   import Profile from '../lib/Profile.svelte';
   import type { Settings } from '../lib/settings';
-  import { averageWatts, newId, parseWorkout, totalSeconds, type Workout } from '../lib/workout';
+  import { averageWatts, inWatts, newId, parseWorkout, totalSeconds, type Workout } from '../lib/workout';
   import Generator from './Generator.svelte';
 
   interface Props {
@@ -18,7 +18,11 @@
   let { workouts, settings, onsave, onremove, onedit, onstart }: Props = $props();
   let error = $state('');
 
-  const sorted = $derived([...workouts].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
+  const sorted = $derived(
+    [...workouts]
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      .map((w) => ({ w, segments: inWatts(w, settings.ftp).segments })),
+  );
   const stamp = () => new Date().toISOString();
 
   function create() {
@@ -60,13 +64,13 @@
   </div>
   {#if error}<p role="alert">⚠ {error}</p>{/if}
   <Generator {settings} {onsave} {onstart} />
-  {#each sorted as w (w.id)}
+  {#each sorted as { w, segments } (w.id)}
     <section class="card stack">
       <div class="row">
         <div>
           <h2>{w.name}</h2>
           <span class="muted">
-            {formatDuration(totalSeconds(w.segments))} · Ø {Math.round(averageWatts(w.segments))} W · Load {Math.round(trainingLoad(w.segments, settings.ftp))} · approx. {formatKm(estimateDistance(w.segments, settings))} km
+            {formatDuration(totalSeconds(segments))} · Ø {Math.round(averageWatts(segments))} W{w.unit === 'ftp' ? ` (${Math.round((averageWatts(segments) / settings.ftp) * 100)} % FTP)` : ''} · Load {Math.round(trainingLoad(segments, settings.ftp))} · approx. {formatKm(estimateDistance(segments, settings))} km
           </span>
         </div>
         <span class="spacer"></span>
@@ -76,7 +80,7 @@
         <button onclick={() => onedit(w.id)}>Edit</button>
         <button class="primary" disabled={!w.segments.length} onclick={() => onstart(w)}>Start</button>
       </div>
-      {#if w.segments.length}<Profile segments={w.segments} height={130} />{/if}
+      {#if segments.length}<Profile {segments} height={130} />{/if}
     </section>
   {:else}
     <p class="muted">No workouts yet. Get started with “New workout”.</p>
