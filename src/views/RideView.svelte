@@ -2,6 +2,8 @@
   import { onMount, untrack } from 'svelte';
   import type { Backup } from '../lib/backup';
   import { cadenceHint } from '../lib/cadence';
+  import type { VoiceCommand } from '../lib/voice/commands';
+  import type { VoiceListener, VoiceStatus } from '../lib/voice/listener';
   import { put } from '../lib/db';
   import { formatDuration, formatKm, formatKmh } from '../lib/format';
   import { Player, type Snapshot } from '../lib/player';
@@ -28,6 +30,10 @@
   let sound = $state(untrack(() => settings.sound));
   let pedaling = $state(true);
   let saveError = $state('');
+  let voice = $state.raw<VoiceStatus | null>(null);
+  /** Last recognized command, shown briefly as confirmation */
+  let heard = $state('');
+  let heardTimer: ReturnType<typeof setTimeout> | undefined;
   /** At most this much is lost if the browser or computer crashes */
   const SAVE_EVERY_SECONDS = 5;
   let savedAt = 0;
@@ -108,6 +114,23 @@
     refresh();
   }
 
+  const VOICE_ACTIONS: Record<VoiceCommand, [string, () => void]> = {
+    pause: ['Pause', () => player.pause()],
+    resume: ['Resume', () => player.resume()],
+    skip: ['Skip segment', () => player.skip()],
+    harder: ['+5 W', () => player.adjust(5)],
+    easier: ['−5 W', () => player.adjust(-5)],
+  };
+  function onVoice(command: VoiceCommand) {
+    if (done) return;
+    const [label, action] = VOICE_ACTIONS[command];
+    act(action);
+    beep(660, 0.12);
+    heard = label;
+    clearTimeout(heardTimer);
+    heardTimer = setTimeout(() => (heard = ''), 2500);
+  }
+
   function onkeydown(e: KeyboardEvent) {
     if (e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement) return;
     if (e.key === ' ') {
@@ -118,6 +141,21 @@
   }
 
   onMount(() => {
+    let listener: VoiceListener | null = null;
+    let closed = false;
+    const language = settings.voice;
+    if (language !== 'off') {
+      // Loaded only when needed: the recognizer is large
+      void import('../lib/voice/listener').then(({ VoiceListener }) => {
+        if (closed) return;
+        listener = new VoiceListener(language, onVoice, (s) => (voice = s));
+        void listener.start();
+      });
+    }
+    // Lets automated tests feed recognized text without a microphone
+    const feed = (e: Event) => listener?.heard((e as CustomEvent<string>).detail);
+    window.addEventListener('wattever:voice', feed);
+
     const worker = new Worker(new URL('../lib/ticker.worker.ts', import.meta.url), { type: 'module' });
     worker.onmessage = refresh;
 
@@ -137,6 +175,10 @@
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener('beforeunload', warn);
     return () => {
+      closed = true;
+      listener?.stop();
+      clearTimeout(heardTimer);
+      window.removeEventListener('wattever:voice', feed);
       worker.terminate();
       void lock?.release();
       void audio.close();
@@ -159,6 +201,14 @@
     {/if}
     <label class="row"><input type="checkbox" bind:checked={sound} /> Sound</label>
   </div>
+  {#if voice}
+    <p class="voice muted" role="status">
+      {#if heard}<strong>🎤 {heard}</strong>
+      {:else if voice.state === 'loading'}🎤 Loading voice control …
+      {:else if voice.state === 'listening'}🎤 Listening
+      {:else if voice.state === 'error'}⚠ {voice.message}{/if}
+    </p>
+  {/if}
 
   <div class="banner" class:active={banner} role="status">{banner}</div>
   {#if saveError}<p role="alert">⚠ {saveError}</p>{/if}
@@ -220,6 +270,8 @@
   .banner { min-height: 2.75rem; display: grid; place-items: center; border-radius: 8px; font-weight: 600; }
   .banner.active { background: var(--raised); border: 1px solid var(--warning); }
   .next { margin-top: 0.5rem; }
+  .voice { min-height: 1.5rem; }
+  .voice strong { color: var(--good); }
   .cadence strong { font-size: 1.15rem; min-height: 1.6rem; }
   .cadence.faster, .cadence.slower { box-shadow: inset 0 0 0 2px var(--warning); }
   .cadence.faster strong, .cadence.slower strong { color: var(--warning); }

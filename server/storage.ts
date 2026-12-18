@@ -1,4 +1,5 @@
-import { mkdir, open, readdir, readFile, rename, unlink } from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
+import { mkdir, open, readdir, readFile, rename, stat, unlink } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -188,12 +189,38 @@ export function storageHandler(storage: Storage) {
   };
 }
 
+const MODEL = /^\/models\/(vosk-model-small-(?:de|en-us)-0\.15\.tar\.gz)$/;
+
+/** Serves the speech models from ./models, downloaded with `npm run models`. */
+export function modelHandler(folder: string) {
+  return async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
+    const name = MODEL.exec((req.url ?? '').split('?')[0]!)?.[1];
+    if (!name || req.method !== 'GET') return next();
+    const path = join(folder, name);
+    try {
+      const { size } = await stat(path);
+      res.writeHead(200, { 'Content-Type': 'application/gzip', 'Content-Length': size, 'Cache-Control': 'max-age=86400' });
+      createReadStream(path).pipe(res);
+    } catch {
+      res.writeHead(404, { 'Content-Type': 'text/plain' });
+      res.end('Speech model missing. Run: npm run models');
+    }
+  };
+}
+
 export function storagePlugin(): Plugin {
   const folder = process.env.WATTEVER_DATA || join(homedir(), 'wattever-data');
   const handler = storageHandler(new Storage(folder));
+  const models = modelHandler(join(process.cwd(), 'models'));
   return {
     name: 'wattever-storage',
-    configureServer: (server) => void server.middlewares.use(handler),
-    configurePreviewServer: (server) => void server.middlewares.use(handler),
+    configureServer: (server) => {
+      server.middlewares.use(handler);
+      server.middlewares.use(models);
+    },
+    configurePreviewServer: (server) => {
+      server.middlewares.use(handler);
+      server.middlewares.use(models);
+    },
   };
 }

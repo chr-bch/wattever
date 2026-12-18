@@ -144,3 +144,46 @@ describe('Storage server', () => {
     expect(await files('workouts')).toEqual([]);
   });
 });
+
+describe('Speech models', () => {
+  it('serves only known model files', async () => {
+    const { modelHandler } = await import('../server/storage');
+    const { writeFile, mkdir } = await import('node:fs/promises');
+    await mkdir(join(folder, 'models'));
+    await writeFile(join(folder, 'models', 'vosk-model-small-de-0.15.tar.gz'), 'model');
+    const handler = modelHandler(join(folder, 'models'));
+    const get = (url: string) =>
+      new Promise<{ status: number; body: string }>((resolve) => {
+        const res = {
+          status: 0,
+          writeHead(status: number) {
+            this.status = status;
+            return this;
+          },
+          chunks: [] as string[],
+          write(c: Buffer) {
+            this.chunks.push(String(c));
+            return true;
+          },
+          end(c?: string) {
+            if (c) this.chunks.push(c);
+            resolve({ status: this.status, body: this.chunks.join('') });
+          },
+          on() {
+            return this;
+          },
+          once() {
+            return this;
+          },
+          emit() {
+            return true;
+          },
+        };
+        void handler({ url, method: 'GET' } as never, res as never, () => resolve({ status: 418, body: '' }));
+      });
+    expect((await get('/models/vosk-model-small-de-0.15.tar.gz')).status).toBe(200);
+    expect((await get('/models/vosk-model-small-en-us-0.15.tar.gz')).status).toBe(404);
+    expect((await get('/models/../../etc/passwd')).status).toBe(418);
+    expect((await get('/models/other.tar.gz')).status).toBe(418);
+  });
+});

@@ -13,3 +13,6 @@ coverage
 *.tcx
 kickr-log*.txt
 wattever-workouts*.json
+
+# Speech models, downloaded with npm run models
+models

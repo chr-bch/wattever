@@ -222,3 +222,24 @@ describe('Percent of FTP', () => {
     expect(parseWorkout({ ...percent, segments: [{ type: 'steady', watts: 120, seconds: 10 }] }).segments[0]).toMatchObject({ watts: 120 });
   });
 });
+
+describe('Pause and resume', () => {
+  it('pauses and resumes only when it makes sense, so repeated commands are harmless', () => {
+    const { player, run } = setup();
+    run(10);
+    player.resume();
+    expect(run(1).phase).toBe('running');
+    player.pause();
+    player.pause();
+    expect(run(5).phase).toBe('paused');
+    player.resume();
+    player.resume();
+    expect(run(2).phase).toBe('running');
+    player.skip();
+    player.skip();
+    player.pause();
+    expect(player.tick().phase).toBe('finished');
+    player.resume();
+    expect(player.tick().phase).toBe('finished');
+  });
+});

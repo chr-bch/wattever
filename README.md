@@ -7,6 +7,7 @@ Build and ride structured workouts for the Wahoo Kickr Core 2 in your browser. W
 - Put together workouts from steady segments and ramps, import and export them as JSON
 - Enter power in watts or as percent of FTP; percent workouts adapt when your FTP changes
 - Optional target cadence per segment, with a hint to pedal faster or slower while riding
+- Voice control in German or English, fully offline: pause, resume, skip segment, ±5 W
 - Generate random workouts by FTP, duration, training load and type
 - Control the trainer over Bluetooth (FTMS) in ERG mode
 - Automatic pause when you stop pedaling, automatic reconnect after a dropped connection
@@ -24,13 +25,28 @@ Build and ride structured workouts for the Wahoo Kickr Core 2 in your browser. W
 ## Getting started
 
 ```sh
-npm ci      # once
-npm start   # build and serve at http://localhost:5173
+npm ci           # once
+npm run models   # once, only for voice control: downloads two speech models (about 90 MB) into models/
+npm start        # build and serve at http://localhost:5173
 ```
 
 Close Zwift and the Wahoo app on all devices before connecting. If no device dialog appears on Linux, enabling `vivaldi://flags/#enable-experimental-web-platform-features` in Vivaldi can help.
 
 Sample workouts to import are in [`workouts/`](workouts).
+
+## Voice control
+
+Turn it on under "Settings" and pick German or English. While riding, Wattever listens for these commands only:
+
+| German | English | Action |
+|---|---|---|
+| Pause | Pause | Pause |
+| Weiter | Resume, Continue | Resume |
+| Überspringen, Segment überspringen | Skip, Skip segment, Next segment | Skip segment |
+| Härter | Harder | +5 W |
+| Sanfter, Leichter | Easier, Lighter | −5 W |
+
+Recognition uses [Vosk](https://alphacephei.com/vosk/) small models and runs in the browser; no audio leaves your computer. Connecting the trainer still needs a click, because browsers only open the Bluetooth dialog after a real input.
 
 ## Data
 

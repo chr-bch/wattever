@@ -94,12 +94,22 @@ export class Player {
   }
 
   togglePause() {
-    if (this.phase === 'running' || this.phase === 'waiting') {
-      this.phase = 'paused';
-      this.speed = 0;
-    } else if (this.phase === 'paused') {
-      this.wait(this.elapsed ? 'idle' : 'start');
-    }
+    if (this.phase === 'paused') this.resume();
+    else this.pause();
+  }
+
+  /** Does nothing if already paused or finished, so a repeated voice command is harmless. */
+  pause() {
+    if (this.phase !== 'running' && this.phase !== 'waiting') return;
+    this.phase = 'paused';
+    this.speed = 0;
+    this.applyTarget();
+  }
+
+  /** Continues after a pause; the ride runs again as soon as there is power. */
+  resume() {
+    if (this.phase !== 'paused') return;
+    this.wait(this.elapsed ? 'idle' : 'start');
     this.applyTarget();
   }
 

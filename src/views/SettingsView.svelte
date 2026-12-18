@@ -53,6 +53,21 @@
       <input type="checkbox" checked={settings.sound} onchange={(e) => onchange({ ...settings, sound: e.currentTarget.checked })} />
       Beeps before segment changes
     </label>
+    <label>Voice control
+      <select value={settings.voice} onchange={(e) => onchange({ ...settings, voice: e.currentTarget.value as Settings['voice'] })}>
+        <option value="off">Off</option>
+        <option value="de">German</option>
+        <option value="en">English</option>
+      </select>
+    </label>
+    {#if settings.voice !== 'off'}
+      <p class="muted">
+        While riding, say
+        {#if settings.voice === 'de'}„Pause“, „Weiter“, „Überspringen“, „Härter“ (+5 W) or „Sanfter“ (−5 W)
+        {:else}“Pause”, “Resume”, “Skip”, “Harder” (+5 W) or “Easier” (−5 W){/if}.
+        Recognition runs offline in the browser. The browser asks once for microphone access.
+      </p>
+    {/if}
     <details>
       <summary>Advanced</summary>
       <div class="stack">{#each advanced as f}{@render field(f)}{/each}</div>
@@ -73,4 +88,5 @@
 <style>
   label:not(.row) { display: grid; gap: 0.3rem; max-width: 16rem; }
   summary { cursor: pointer; margin-bottom: 0.8rem; }
+  select { font: inherit; color: var(--ink); background: var(--page); border: 1px solid var(--axis); border-radius: 6px; padding: 0.45rem 0.55rem; }
 </style>
