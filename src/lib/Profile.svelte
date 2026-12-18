@@ -81,7 +81,8 @@
     const second = Math.floor(hover) + 1;
     const sample = sampleCount ? samples.find((s) => Math.round(s.position) === second) : undefined;
     const zone = ftp ? `${Math.round((p.watts / ftp) * 100)} % FTP · ${zoneOf(p.watts, ftp).name} ${zoneOf(p.watts, ftp).label}` : '';
-    return { x: x(hover), watts: Math.round(p.watts), index: p.index, length: p.segment.seconds, zone, power: sample?.power };
+    const cadence = p.segment.cadence;
+    return { x: x(hover), watts: Math.round(p.watts), index: p.index, length: p.segment.seconds, zone, cadence, power: sample?.power };
   });
 
   function move(e: PointerEvent & { currentTarget: SVGSVGElement }) {
@@ -156,6 +157,7 @@
       <div class="tip" bind:clientWidth={tipWidth} style:left="{Math.min(Math.max(tip.x, tipWidth / 2 + 2), width - tipWidth / 2 - 2)}px">
         <b>{tip.watts} W</b>{#if tip.power !== undefined}&nbsp;· measured <b>{tip.power} W</b>{/if}
         {#if tip.zone}&nbsp;· {tip.zone}{/if}
+        {#if tip.cadence}<div>Target cadence <b>{tip.cadence} rpm</b></div>{/if}
         <div class="muted">Segment {tip.index + 1} · length {formatDuration(tip.length)} · at {formatDuration(hover)}</div>
       </div>
     {/if}

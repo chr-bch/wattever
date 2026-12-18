@@ -13,6 +13,8 @@
     newId,
     totalSeconds,
     type Segment,
+    MAX_CADENCE,
+    MIN_CADENCE,
     type Unit,
     type Workout,
   } from '../lib/workout';
@@ -99,16 +101,26 @@
     input.value = String(value);
     if (value !== old) replace({ ...s, [key]: value } as Segment);
   }
+  /** Empty removes the target. Out of range values are clamped. */
+  function setCadence(s: Segment, input: HTMLInputElement) {
+    const n = input.value.trim() === '' ? null : Math.round(Number(input.value));
+    const cadence = n === null || !Number.isFinite(n) ? undefined : Math.min(MAX_CADENCE, Math.max(MIN_CADENCE, n));
+    input.value = cadence === undefined ? '' : String(cadence);
+    if (cadence === s.cadence) return;
+    const { cadence: _, ...rest } = s;
+    replace(cadence === undefined ? rest : { ...rest, cadence });
+  }
   function setSeconds(s: Segment, input: HTMLInputElement) {
     const seconds = parseDuration(input.value) ?? s.seconds;
     input.value = formatDuration(seconds);
     if (seconds !== s.seconds) replace({ ...s, seconds });
   }
   function convert(s: Segment) {
+    const extra = s.cadence ? { cadence: s.cadence } : {};
     replace(
       s.type === 'steady'
-        ? { id: s.id, type: 'ramp', from: s.watts, to: Math.min(max, s.watts + (unit === 'ftp' ? 20 : 50)), seconds: s.seconds }
-        : { id: s.id, type: 'steady', watts: s.from, seconds: s.seconds },
+        ? { id: s.id, type: 'ramp', from: s.watts, to: Math.min(max, s.watts + (unit === 'ftp' ? 20 : 50)), seconds: s.seconds, ...extra }
+        : { id: s.id, type: 'steady', watts: s.from, seconds: s.seconds, ...extra },
     );
   }
   function move(from: number, to: number) {
@@ -202,7 +214,7 @@
     {#if segments.length}
       <table>
         <thead>
-          <tr><th></th><th></th><th>Type</th><th>Power</th><th>Duration</th><th></th></tr>
+          <tr><th></th><th></th><th>Type</th><th>Power</th><th>Duration</th><th>Cadence</th><th></th></tr>
         </thead>
         <tbody>
           {#each segments as s, i (s.id)}
@@ -250,6 +262,9 @@
                 {/if}
               </td>
               <td><input class="dur" aria-label="Duration" value={formatDuration(s.seconds)} onchange={(e) => setSeconds(s, e.currentTarget)} /></td>
+              <td>
+                <input class="cad" type="number" min={MIN_CADENCE} max={MAX_CADENCE} step="5" placeholder="–" aria-label="Target cadence in rpm, optional" value={s.cadence ?? ''} onchange={(e) => setCadence(s, e.currentTarget)} /> rpm
+              </td>
               <td class="actions">
                 <button class="ghost" aria-label="Move up" disabled={i === 0} onclick={() => move(i, i - 1)}>↑</button>
                 <button class="ghost" aria-label="Move down" disabled={i === segments.length - 1} onclick={() => move(i, i + 1)}>↓</button>
@@ -260,7 +275,7 @@
           {/each}
         </tbody>
       </table>
-      <p class="muted">Enter durations as 5:00, 90s or 5 (minutes). Changes are saved immediately.</p>
+      <p class="muted">Enter durations as 5:00, 90s or 5 (minutes). Target cadence is optional. Changes are saved immediately.</p>
     {:else}
       <p class="muted">Add your first segment above.</p>
     {/if}
@@ -275,6 +290,7 @@
   .name { flex: 1; min-width: 12rem; font-size: 1.25rem; font-weight: 600; }
   .num { width: 5.5rem; }
   .dur { width: 6rem; }
+  .cad { width: 4.5rem; }
   .handle { cursor: grab; color: var(--muted); padding: 0.3rem; }
   .actions { text-align: right; white-space: nowrap; }
   tr.selected { background: var(--raised); }

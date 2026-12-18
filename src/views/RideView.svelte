@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import type { Backup } from '../lib/backup';
+  import { cadenceHint } from '../lib/cadence';
   import { put } from '../lib/db';
   import { formatDuration, formatKm, formatKmh } from '../lib/format';
   import { Player, type Snapshot } from '../lib/player';
@@ -34,6 +35,10 @@
 
   const total = $derived(totalSeconds(workout.segments));
   const next = $derived(snap.current ? workout.segments[snap.current.index + 1] : undefined);
+  const targetCadence = $derived(snap.current?.segment.cadence);
+  /** Keeps the cadence card in place for the whole ride, so the layout does not jump */
+  const hasCadence = $derived(workout.segments.some((s) => s.cadence));
+  const hint = $derived(snap.phase === 'running' ? cadenceHint(targetCadence, snap.cadence) : null);
   const banner = $derived(
     snap.phase === 'paused'
       ? 'Paused'
@@ -162,13 +167,25 @@
     <div class="card"><span>Target</span><b>{snap.target}<small> W</small></b></div>
     <div class="card"><span>Power</span><b>{snap.power}<small> W</small></b></div>
     <div class="card"><span>Segment ends in</span><b>{formatDuration(Math.ceil(snap.current?.remaining ?? 0))}</b></div>
+    {#if hasCadence}
+      <div class="card cadence {hint ?? ''}" role="status">
+        <span>Cadence · {targetCadence ? `target ${targetCadence} rpm` : 'no target'}</span>
+        <b>{snap.cadence === null ? '–' : Math.round(snap.cadence)}<small> rpm</small></b>
+        <strong>
+          {#if hint === 'faster' && targetCadence}▲ Pedal faster, {targetCadence - Math.round(snap.cadence ?? 0)} rpm more
+          {:else if hint === 'slower' && targetCadence}▼ Pedal slower, {Math.round(snap.cadence ?? 0) - targetCadence} rpm less
+          {:else if hint === 'ok'}✓ On target
+          {:else}&nbsp;{/if}
+        </strong>
+      </div>
+    {/if}
   </div>
 
   <div class="card">
     <Profile segments={workout.segments} samples={player.ride.samples} {sampleCount} cursor={snap.position} height={200} ftp={settings.ftp} />
     <p class="muted next">
       {#if next}
-        Next: {startWatts(next)}{next.type === 'ramp' ? ` → ${endWatts(next)}` : ''} W, {formatDuration(next.seconds)}
+        Next: {startWatts(next)}{next.type === 'ramp' ? ` → ${endWatts(next)}` : ''} W, {formatDuration(next.seconds)}{next.cadence ? `, ${next.cadence} rpm` : ''}
       {:else}
         Last segment
       {/if}
@@ -203,5 +220,10 @@
   .banner { min-height: 2.75rem; display: grid; place-items: center; border-radius: 8px; font-weight: 600; }
   .banner.active { background: var(--raised); border: 1px solid var(--warning); }
   .next { margin-top: 0.5rem; }
+  .cadence strong { font-size: 1.15rem; min-height: 1.6rem; }
+  .cadence.faster, .cadence.slower { box-shadow: inset 0 0 0 2px var(--warning); }
+  .cadence.faster strong, .cadence.slower strong { color: var(--warning); }
+  .cadence.ok { box-shadow: inset 0 0 0 2px var(--good); }
+  .cadence.ok strong { color: var(--good); }
   .controls button { padding: 0.8rem 1.3rem; font-size: 1.1rem; }
 </style>

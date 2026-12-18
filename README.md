@@ -6,6 +6,7 @@ Build and ride structured workouts for the Wahoo Kickr Core 2 in your browser. W
 
 - Put together workouts from steady segments and ramps, import and export them as JSON
 - Enter power in watts or as percent of FTP; percent workouts adapt when your FTP changes
+- Optional target cadence per segment, with a hint to pedal faster or slower while riding
 - Generate random workouts by FTP, duration, training load and type
 - Control the trainer over Bluetooth (FTMS) in ERG mode
 - Automatic pause when you stop pedaling, automatic reconnect after a dropped connection

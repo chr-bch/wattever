@@ -1,6 +1,10 @@
-export type Segment =
+export type Segment = (
   | { id: string; type: 'steady'; watts: number; seconds: number }
-  | { id: string; type: 'ramp'; from: number; to: number; seconds: number };
+  | { id: string; type: 'ramp'; from: number; to: number; seconds: number }
+) & {
+  /** Target cadence in rpm, 40 to 120. Optional, missing means no target. */
+  cadence?: number;
+};
 
 /** Unit of the power values in the segments */
 export type Unit = 'watts' | 'ftp';
@@ -16,6 +20,8 @@ export interface Workout {
 
 export const MAX_WATTS = 1000;
 export const MAX_PERCENT = 400;
+export const MIN_CADENCE = 40;
+export const MAX_CADENCE = 120;
 export const maxValue = (unit: Unit) => (unit === 'ftp' ? MAX_PERCENT : MAX_WATTS);
 
 /** Converts power values between watts and percent of FTP, rounded to whole numbers. */
@@ -91,14 +97,17 @@ export function parseWorkout(data: unknown): Workout {
   const segments = d.segments.map((raw: unknown, i): Segment => {
     const s = (raw ?? {}) as Record<string, unknown>;
     const seconds = clampInt(s.seconds, 1, MAX_SECONDS);
-    if (seconds !== null && s.type === 'steady') {
+    // Out of range is clamped, so older files and backups stay readable; only non-numbers are invalid
+    const cadence = s.cadence === undefined ? undefined : clampInt(s.cadence, 0, Infinity);
+    const extra = cadence ? { cadence: Math.min(MAX_CADENCE, Math.max(MIN_CADENCE, cadence)) } : {};
+    if (seconds !== null && cadence !== null && s.type === 'steady') {
       const watts = clampInt(s.watts, 0, max);
-      if (watts !== null) return { id: newId(), type: 'steady', watts, seconds };
+      if (watts !== null) return { id: newId(), type: 'steady', watts, seconds, ...extra };
     }
-    if (seconds !== null && s.type === 'ramp') {
+    if (seconds !== null && cadence !== null && s.type === 'ramp') {
       const from = clampInt(s.from, 0, max);
       const to = clampInt(s.to, 0, max);
-      if (from !== null && to !== null) return { id: newId(), type: 'ramp', from, to, seconds };
+      if (from !== null && to !== null) return { id: newId(), type: 'ramp', from, to, seconds, ...extra };
     }
     throw new Error(`Segment ${i + 1} is invalid.`);
   });
