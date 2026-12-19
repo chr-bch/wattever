@@ -1,6 +1,6 @@
 # Wattever
 
-Build and ride structured workouts for the Wahoo Kickr Core 2 in your browser. Wattever runs locally, with no account and no cloud.
+Build and ride structured workouts on your smart trainer, right in the browser. It is made for trainers that support the open Bluetooth FTMS standard, sets the target power in ERG mode, and runs locally, with no account and no cloud.
 
 ## Features
 
@@ -10,7 +10,7 @@ Build and ride structured workouts for the Wahoo Kickr Core 2 in your browser. W
 - Optional target cadence per segment, with a hint to pedal faster or slower while riding
 - Voice control in German or English, fully offline: pause, resume, skip segment, ±5 W
 - Generate random workouts by FTP, duration, training load and type
-- Control the trainer over Bluetooth (FTMS) in ERG mode
+- Control smart trainers over Bluetooth FTMS in ERG mode
 - Automatic pause when you stop pedaling, automatic reconnect after a dropped connection
 - Virtual speed and distance calculated from measured power
 - Save every ride to disk as TCX automatically
@@ -23,7 +23,7 @@ Build and ride structured workouts for the Wahoo Kickr Core 2 in your browser. W
 
 - Node.js 22 (22.12 or later), 24, or 26 and later
 - A Chromium browser with Web Bluetooth. Wattever is used with Vivaldi on Linux. Firefox does not support Web Bluetooth, and Brave disables it by default.
-- Only tested with the Kickr Core 2. Other FTMS trainers may work.
+- A smart trainer with Bluetooth FTMS (Fitness Machine Service) and ERG mode. Tested with the Wahoo Kickr Core 2. Most current trainers support FTMS, for example from Wahoo, Tacx, Elite, Saris and Zwift, but these are untested. Older models may need a firmware update. Trainers without controllable resistance and power meters alone are not supported.
 - For voice control: a microphone, and the `unzip` and `tar` commands to set up the speech models
 
 ## Getting started
@@ -34,7 +34,7 @@ npm run models   # once, only for voice control: downloads two speech models (ab
 npm start        # build and serve at http://localhost:5173
 ```
 
-Close Zwift and the Wahoo app on all devices before connecting. If no device dialog appears on Linux, enabling `vivaldi://flags/#enable-experimental-web-platform-features` in Vivaldi can help.
+Close Zwift, the manufacturer's app and other training apps on all devices before connecting, because a trainer accepts only one controller. If no device dialog appears on Linux, enabling `vivaldi://flags/#enable-experimental-web-platform-features` in Vivaldi can help.
 
 Sample workouts to import are in [`workouts/`](workouts).
 
@@ -83,7 +83,7 @@ Built with Svelte, TypeScript and Vite.
 
 Voice control uses [vosk-browser](https://github.com/lichess-org/vosk-browser) and the small [Vosk](https://alphacephei.com/vosk/models) speech models by Alpha Cephei, both under the Apache License 2.0. The models are downloaded separately and are not part of this repository.
 
-Wattever is a personal project and is not affiliated with Wahoo, Strava or Zwift.
+Wattever is a personal project and is not affiliated with Wahoo, Tacx, Elite, Saris, Zwift or Strava. Their names are used only to describe compatibility.
 
 ## License
 

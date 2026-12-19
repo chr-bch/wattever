@@ -1,7 +1,7 @@
 {
   "name": "wattever",
   "version": "0.1.0",
-  "description": "Build and ride structured workouts on the Wahoo Kickr Core 2 in your browser",
+  "description": "Build and ride structured workouts on Bluetooth FTMS smart trainers in your browser",
   "license": "AGPL-3.0-only",
   "private": true,
   "type": "module",
