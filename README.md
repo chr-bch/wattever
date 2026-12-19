@@ -6,6 +6,7 @@ Build and ride structured workouts for the Wahoo Kickr Core 2 in your browser. W
 
 - Put together workouts from steady segments and ramps, import and export them as JSON
 - Enter power in watts or as percent of FTP; percent workouts adapt when your FTP changes
+- Charts colored by seven power zones, relative to your FTP
 - Optional target cadence per segment, with a hint to pedal faster or slower while riding
 - Voice control in German or English, fully offline: pause, resume, skip segment, ±5 W
 - Generate random workouts by FTP, duration, training load and type
@@ -21,6 +22,7 @@ Build and ride structured workouts for the Wahoo Kickr Core 2 in your browser. W
 - Node.js 22 (22.12 or later), 24, or 26 and later
 - A Chromium browser with Web Bluetooth. Wattever is used with Vivaldi on Linux. Firefox does not support Web Bluetooth, and Brave disables it by default.
 - Only tested with the Kickr Core 2. Other FTMS trainers may work.
+- For voice control: a microphone, and the `unzip` and `tar` commands to set up the speech models
 
 ## Getting started
 
@@ -73,8 +75,11 @@ To use a different folder, set `WATTEVER_DATA` before starting the server.
 | `npm run check` | Type check |
 | `npm test` | Tests |
 | `npm run build` | Production build to `dist` |
+| `npm run models` | Download the speech models for voice control |
 
 Built with Svelte, TypeScript and Vite.
+
+Voice control uses [vosk-browser](https://github.com/lichess-org/vosk-browser) and the small [Vosk](https://alphacephei.com/vosk/models) speech models by Alpha Cephei, both under the Apache License 2.0. The models are downloaded separately and are not part of this repository.
 
 Wattever is a personal project and is not affiliated with Wahoo, Strava or Zwift.
 
