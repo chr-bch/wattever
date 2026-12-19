@@ -25,6 +25,30 @@
   background: var(--page);
   color: var(--ink);
 }
+:root[data-theme='light'] {
+  color-scheme: light;
+  --page: #f2f2f0;
+  --surface: #ffffff;
+  --raised: #ececea;
+  --ink: #1b1b1b;
+  --muted: #5f5f5c;
+  --grid: #e3e3e0;
+  --axis: #bdbdb8;
+  --plan: #2f7fd9;
+  --actual: #1b1b1b;
+  /* Same hues as dark, a little deeper so they stand off the white surface */
+  --z1: #2f7fd9;
+  --z2: #27963a;
+  --z3: #d9ac00;
+  --z4: #df6d0b;
+  --z5: #e23f78;
+  --z6: #bd261d;
+  --z7: #741a39;
+  --accent: #1b64be;
+  --good: #11801f;
+  --warning: #a86d00;
+  --critical: #c42a2b;
+}
 * { box-sizing: border-box; }
 body { margin: 0; }
 h1, h2 { margin: 0; line-height: 1.2; }

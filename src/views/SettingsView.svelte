@@ -72,7 +72,7 @@
       <summary>Advanced</summary>
       <div class="stack">{#each advanced as f}{@render field(f)}{/each}</div>
     </details>
-    <div><button onclick={() => onchange(DEFAULTS)}>Reset to defaults</button></div>
+    <div><button onclick={() => onchange({ ...DEFAULTS, theme: settings.theme })}>Reset to defaults</button></div>
   </section>
   <section class="card stack">
     <h2>Backup</h2>

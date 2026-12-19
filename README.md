@@ -16,8 +16,8 @@ Build and ride structured workouts on your smart trainer, right in the browser. 
 - Save every ride to disk as TCX automatically
 - See at a glance which workouts you have already ridden, and how often
 - Ride history with total time and distance, sortable and paged
-- Open the Strava upload page with the workout name copied, ready to paste as the title
 - Simulator for trying it out without a trainer
+- Light and dark theme
 
 ## Requirements
 

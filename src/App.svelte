@@ -5,7 +5,7 @@
   import { FtmsTrainer } from './lib/ftms';
   import { EASY_WATTS } from './lib/player';
   import type { Ride } from './lib/ride';
-  import { loadSettings, saveSettings, type Settings } from './lib/settings';
+  import { applyTheme, loadSettings, saveSettings, type Settings } from './lib/settings';
   import { SimulatedTrainer } from './lib/simulator';
   import type { Trainer, TrainerStatus } from './lib/trainer';
   import { exampleWorkout, inWatts, type Workout } from './lib/workout';
@@ -104,6 +104,10 @@
     settings = s;
     saveSettings(s);
   }
+  $effect(() => {
+    applyTheme(settings.theme);
+  });
+  const toggleTheme = () => changeSettings({ ...settings, theme: settings.theme === 'dark' ? 'light' : 'dark' });
 
   const syncStatus = () => (status = trainer?.status ?? 'disconnected');
 
@@ -174,6 +178,12 @@
     <span class="muted">
       {#if !trainer}○ No trainer{:else if status === 'connected'}<span class="ok">●</span> {trainer.name}{:else}⚠ Reconnecting …{/if}
     </span>
+    <button
+      class="ghost theme"
+      aria-label={settings.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+      title={settings.theme === 'dark' ? 'Light theme' : 'Dark theme'}
+      onclick={toggleTheme}
+    >{settings.theme === 'dark' ? '☀' : '☾'}</button>
   </header>
 {/if}
 
@@ -213,4 +223,5 @@
   main { max-width: 1100px; margin: 0 auto; padding: 1.5rem; }
   .ok { color: var(--good); }
   .queued { margin-bottom: 1rem; }
+  .theme { font-size: 1.1rem; line-height: 1; padding: 0.4rem 0.55rem; }
 </style>

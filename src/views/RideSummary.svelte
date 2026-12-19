@@ -20,21 +20,6 @@
     const name = `${ride.startedAt.slice(0, 10)}-${fileSlug(ride.workout.name)}${suffix}.tcx`;
     download(name, toTcx(ride), 'application/vnd.garmin.tcx+xml');
   }
-
-  const UPLOAD_URL = 'https://www.strava.com/upload/select';
-  let copied = $state<boolean | null>(null);
-
-  /** Strava does not take the title from the file, so it goes to the clipboard for pasting. */
-  async function upload() {
-    try {
-      // Copy first: the clipboard is only available while this page has the focus
-      await navigator.clipboard.writeText(ride.workout.name);
-      copied = true;
-    } catch {
-      copied = false;
-    }
-    window.open(UPLOAD_URL, '_blank', 'noopener');
-  }
 </script>
 
 <div class="stack">
@@ -43,15 +28,8 @@
     <h1>{ride.workout.name}</h1>
     <span class="muted">{formatDate(ride.startedAt)}{ride.simulated ? ' · Simulation' : ''}</span>
     <span class="spacer"></span>
-    <button onclick={save}>Download TCX</button>
-    <button class="primary" onclick={upload}>Upload to Strava</button>
+    <button class="primary" onclick={save}>Download TCX</button>
   </div>
-  {#if copied !== null}
-    <p role="status">
-      {#if copied}Title copied. Choose the TCX file on Strava, then paste the title with Ctrl+V (⌘V on a Mac).
-      {:else}⚠ The title could not be copied. Enter it on Strava yourself: {ride.workout.name}{/if}
-    </p>
-  {/if}
   <section class="card stack">
     <div class="stats">
       <div><b>{formatDuration(total.seconds)}</b><span>Duration</span></div>
