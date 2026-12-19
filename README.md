@@ -22,7 +22,7 @@ Build and ride structured workouts on your smart trainer, right in the browser. 
 ## Requirements
 
 - Node.js 22 (22.12 or later), 24, or 26 and later
-- A Chromium browser with Web Bluetooth. Wattever is used with Vivaldi on Linux. Firefox does not support Web Bluetooth, and Brave disables it by default.
+- A browser with Web Bluetooth: Chrome, Edge, Opera, Vivaldi or Brave. Firefox and Safari do not support it. See [Browser setup](#browser-setup)
 - A smart trainer with Bluetooth FTMS (Fitness Machine Service) and ERG mode. Tested with the Wahoo Kickr Core 2. Most current trainers support FTMS, for example from Wahoo, Tacx, Elite, Saris and Zwift, but these are untested. Older models may need a firmware update. Trainers without controllable resistance and power meters alone are not supported.
 - For voice control: a microphone, and the `unzip` and `tar` commands to set up the speech models
 
@@ -34,7 +34,18 @@ npm run models   # once, only for voice control: downloads two speech models (ab
 npm start        # build and serve at http://localhost:5173
 ```
 
-Close Zwift, the manufacturer's app and other training apps on all devices before connecting, because a trainer accepts only one controller. If no device dialog appears on Linux, enabling `vivaldi://flags/#enable-experimental-web-platform-features` in Vivaldi can help.
+Close Zwift, the manufacturer's app and other training apps on all devices before connecting, because a trainer accepts only one controller.
+
+### Browser setup
+
+Web Bluetooth works without any setup in Chrome, Edge, Opera and Vivaldi on Windows, macOS and ChromeOS. Some cases need a browser flag. Open the address, set the flag to *Enabled* and restart the browser:
+
+| Case | Flag |
+|---|---|
+| Linux, all browsers | `chrome://flags/#enable-experimental-web-platform-features`, with the browser's own prefix: `edge://`, `opera://`, `vivaldi://` or `brave://` |
+| Brave, all systems | `brave://flags/#brave-web-bluetooth-api`, Brave turns Web Bluetooth off by default |
+
+On Linux, the Bluetooth service (BlueZ) must be running. If the app says the browser does not support Web Bluetooth, or no device dialog appears, check these settings first.
 
 Sample workouts to import are in [`workouts/`](workouts).
 

@@ -47,8 +47,9 @@
       {:else}
         <p>⚠ This browser does not support Web Bluetooth.</p>
         <p class="muted">
-          Open the app in Vivaldi. If this message appears there too, enable
-          <code>vivaldi://flags/#enable-experimental-web-platform-features</code> and restart Vivaldi.
+          Use Chrome, Edge, Opera, Vivaldi or Brave. On Linux, enable
+          <code>chrome://flags/#enable-experimental-web-platform-features</code> (with your browser's prefix, such as
+          <code>vivaldi://</code>) and restart the browser. In Brave, also enable <code>brave://flags/#brave-web-bluetooth-api</code>.
         </p>
       {/if}
       {#if error}<p role="alert">⚠ {error}</p>{/if}
