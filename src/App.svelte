@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import icon from './assets/icon.png';
   import { Backup } from './lib/backup';
   import { getAll, put, remove } from './lib/db';
   import { FtmsTrainer } from './lib/ftms';
@@ -247,7 +248,7 @@
 
 {#if view.name !== 'ride'}
   <header>
-    <strong>Wattever</strong>
+    <strong class="brand"><img src={icon} alt="" width="28" height="28" />Wattever</strong>
     <nav>
       {#each nav as [target, label]}
         <a class="ghost" href={toPath(target)} aria-current={view.name === target.name ? 'page' : undefined} onclick={(e) => follow(e, target)}>{label}</a>
@@ -299,6 +300,8 @@
 
 <style>
   header { display: flex; align-items: center; gap: 1rem; padding: 0.7rem 1.5rem; background: var(--surface); flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 0.5rem; }
+  .brand img { border-radius: 6px; }
   nav { display: flex; }
   nav a { color: inherit; text-decoration: none; border-radius: 8px; padding: 0.45rem 0.85rem; border: 1px solid transparent; }
   nav a:hover { background: var(--raised); }
