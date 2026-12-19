@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { FtmsTrainer } from '../src/lib/ftms';
+import { log } from '../src/lib/log';
 
 type Listener = (e: { target: unknown }) => void;
 
@@ -109,4 +110,17 @@ it('reconnects after a disconnect and restores the target', async () => {
   await vi.advanceTimersByTimeAsync(5000);
   expect(t.status).toBe('connected');
   expect(kickr.writes).toEqual(['0', '7', '5,180,0']);
+});
+
+it('writes events to the app log, but no raw packets', async () => {
+  log.clear();
+  const t = await connect();
+  kickr.data.notify(0x44, 0, 0, 0, 180, 0, 150, 0);
+  kickr.emit('gattserverdisconnected');
+  await vi.advanceTimersByTimeAsync(5000);
+  const lines = log.entries.map((e) => `${e.source}: ${e.text}`);
+  expect(lines).toContain('trainer: Connection lost');
+  expect(lines.some((l) => l.includes('Power range'))).toBe(true);
+  expect(lines.some((l) => /[←→]/.test(l))).toBe(false);
+  expect(t.log.some((l) => l.includes('←'))).toBe(true);
 });

@@ -1,3 +1,4 @@
+import { log as appLog } from './log';
 import type { Reading, Trainer, TrainerStatus } from './trainer';
 
 const FTMS = 0x1826;
@@ -121,6 +122,8 @@ export class FtmsTrainer implements Trainer {
   private note(text: string) {
     this.log.push(`${new Date().toISOString().slice(11, 23)}  ${text}`);
     if (this.log.length > 1000) this.log.splice(0, 200);
+    // Raw packets (← →) arrive every second and stay in this log only
+    if (!/^[←→]/.test(text)) appLog.add('trainer', text);
   }
 
   private async open() {

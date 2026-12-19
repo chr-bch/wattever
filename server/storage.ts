@@ -1,10 +1,10 @@
 import { createReadStream } from 'node:fs';
 import { mkdir, open, readdir, readFile, rename, stat, unlink } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { Plugin } from 'vite';
 import { fileSlug } from '../src/lib/format.ts';
+import { Folders, MODEL_FILES } from './folders.ts';
 import { isRide, type Ride } from '../src/lib/ride.ts';
 import { toTcx } from '../src/lib/tcx.ts';
 import { parseWorkout, type Workout } from '../src/lib/workout.ts';
@@ -51,11 +51,22 @@ function localStamp(iso: string): string {
 
 /** Keeps a copy of all workouts and rides as plain files, rides also as TCX. */
 export class Storage {
-  readonly folder: string;
+  private current: string;
   private queue: Promise<unknown> = Promise.resolve();
 
   constructor(folder: string) {
-    this.folder = folder;
+    this.current = folder;
+  }
+
+  get folder(): string {
+    return this.current;
+  }
+
+  /** Switches folders once pending writes are done, so no item ends up split across both. */
+  moveTo(folder: string): Promise<void> {
+    return this.inOrder(async () => {
+      this.current = folder;
+    });
   }
 
   async ids(kind: Kind): Promise<string[]> {
@@ -157,7 +168,21 @@ function checkItem(kind: Kind, id: string, data: unknown): Workout | Ride {
   return data as Workout;
 }
 
-export function storageHandler(storage: Storage) {
+async function folderRoute(req: IncomingMessage, storage: Storage, folders: Folders | undefined): Promise<string> {
+  if (!folders) throw new HttpError(404, 'Not found');
+  if (req.method === 'PUT') {
+    const data = (await body(req)) as { data?: unknown } | null;
+    if (typeof data?.data !== 'string') throw new HttpError(400, 'Missing folder');
+    try {
+      await storage.moveTo(await folders.choose(data.data));
+    } catch (e) {
+      throw new HttpError(400, (e as Error).message);
+    }
+  } else if (req.method !== 'GET') throw new HttpError(405, 'Method not allowed');
+  return JSON.stringify(await folders.info());
+}
+
+export function storageHandler(storage: Storage, folders?: Folders) {
   return async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
     const path = (req.url ?? '').split('?')[0]!;
     if (!path.startsWith('/api/')) return next();
@@ -167,6 +192,7 @@ export function storageHandler(storage: Storage) {
     };
     try {
       checkOrigin(req);
+      if (path === '/api/folders') return reply(200, await folderRoute(req, storage, folders));
       const [, kind, id] = ROUTE.exec(path) ?? [];
       if (!kind) throw new HttpError(404, 'Not found');
       const store = kind as Kind;
@@ -189,13 +215,13 @@ export function storageHandler(storage: Storage) {
   };
 }
 
-const MODEL = /^\/models\/(vosk-model-small-(?:de|en-us)-0\.15\.tar\.gz)$/;
+const MODEL = /^\/models\/([^/]+)$/;
 
 /** Serves the speech models from ./models, downloaded with `npm run models`. */
 export function modelHandler(folder: string) {
   return async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
     const name = MODEL.exec((req.url ?? '').split('?')[0]!)?.[1];
-    if (!name || req.method !== 'GET') return next();
+    if (!name || !MODEL_FILES.includes(name) || req.method !== 'GET') return next();
     const path = join(folder, name);
     try {
       const { size } = await stat(path);
@@ -209,9 +235,9 @@ export function modelHandler(folder: string) {
 }
 
 export function storagePlugin(): Plugin {
-  const folder = process.env.WATTEVER_DATA || join(homedir(), 'wattever-data');
-  const handler = storageHandler(new Storage(folder));
-  const models = modelHandler(join(process.cwd(), 'models'));
+  const folders = new Folders({ models: join(process.cwd(), 'models') });
+  const handler = storageHandler(new Storage(folders.data), folders);
+  const models = modelHandler(folders.models);
   return {
     name: 'wattever-storage',
     configureServer: (server) => {

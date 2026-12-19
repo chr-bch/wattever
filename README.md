@@ -18,6 +18,8 @@ Build and ride structured workouts on your smart trainer, right in the browser. 
 - Ride history with total time and distance, sortable and paged
 - Simulator for trying it out without a trainer
 - Light and dark theme
+- Settings in tabs: rider, backup, folders and an event log for troubleshooting
+- Every page has its own address, so you can bookmark it and use the browser's back button
 
 ## Requirements
 
@@ -51,7 +53,7 @@ Sample workouts to import are in [`workouts/`](workouts).
 
 ## Voice control
 
-Turn it on under "Settings" and pick German or English. While riding, Wattever listens for these commands only:
+Turn it on under "Settings" → "Rider" and pick German or English. While riding, Wattever listens for these commands only:
 
 | German | English | Action |
 |---|---|---|
@@ -75,10 +77,12 @@ deleted/    files of items you deleted in the app
 
 - Rides are saved every 5 seconds while you ride, and immediately on a pause or a lost connection. After a crash, the TCX file contains the ride up to that point.
 - If the server is unreachable, the ride continues. Missing files are written once the server is back and the app is open.
-- If the browser data is gone, the app restores everything on the next start. You can restore individual missing items under "Settings".
+- If the browser data is gone, the app restores everything on the next start. You can restore individual missing items under "Settings" → "Backup".
 - Settings such as FTP and weight are stored only in the browser.
 
-To use a different folder, set `WATTEVER_DATA` before starting the server.
+To use a different folder, change it under "Settings" → "Folders". Wattever copies everything stored in the browser there; the old folder stays as it is. The choice is remembered in `~/.config/wattever/config.json` (or under `$XDG_CONFIG_HOME`). Setting `WATTEVER_DATA` before starting the server overrides it.
+
+The "Folders" tab also shows how many items each folder holds and whether the speech models are installed. The "Logs" tab lists trainer connections, backup problems, voice commands and errors; it keeps the last 500 entries in the browser and can be downloaded as text.
 
 ## Development
 

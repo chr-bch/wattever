@@ -1,92 +1,70 @@
 <script lang="ts">
-  import { DEFAULTS, type Settings } from '../lib/settings';
+  import { SETTINGS_TABS, type SettingsTab } from '../lib/route';
+  import type { Settings } from '../lib/settings';
+  import BackupTab from './settings/BackupTab.svelte';
+  import FoldersTab from './settings/FoldersTab.svelte';
+  import LogsTab from './settings/LogsTab.svelte';
+  import RiderTab from './settings/RiderTab.svelte';
 
   interface Props {
+    tab: SettingsTab;
+    ontab: (tab: SettingsTab) => void;
     settings: Settings;
     /** Backup folder, empty while the server is unreachable */
     folder: string;
+    backupError: string;
     onchange: (s: Settings) => void;
     onrestore: () => Promise<number>;
+    /** Copies everything to the new folder. Resolves with an error message, or '' */
+    onfolder: (folder: string) => Promise<string>;
   }
-  let { settings, folder, onchange, onrestore }: Props = $props();
+  let { tab, ontab, settings, folder, backupError, onchange, onrestore, onfolder }: Props = $props();
 
-  let restored = $state('');
-  async function restore() {
-    restored = '';
-    try {
-      const count = await onrestore();
-      restored = count ? `${count} restored.` : 'Nothing missing.';
-    } catch (e) {
-      restored = `⚠ Restoring failed: ${(e as Error).message}`;
-    }
-  }
+  const LABELS: Record<SettingsTab, string> = { rider: 'Rider', backup: 'Backup', folders: 'Folders', logs: 'Logs' };
+  const tabs = SETTINGS_TABS.map((t) => [t, LABELS[t]] as const);
+  const show = (t: SettingsTab) => ontab(t);
 
-  type Key = 'ftp' | 'riderKg' | 'bikeKg' | 'crr' | 'cda';
-  const basic: [Key, string, number, number, number][] = [
-    ['ftp', 'FTP (W)', 80, 500, 1],
-    ['riderKg', 'Body weight (kg)', 30, 200, 0.5],
-    ['bikeKg', 'Bike weight (kg)', 3, 40, 0.5],
-  ];
-  const advanced: [Key, string, number, number, number][] = [
-    ['cda', 'Air resistance CdA (m²)', 0.1, 1, 0.01],
-    ['crr', 'Rolling resistance Crr', 0.001, 0.02, 0.001],
-  ];
-
-  function set(key: Key, min: number, max: number, input: HTMLInputElement) {
-    const n = input.value === '' ? NaN : Number(input.value);
-    const value = Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : settings[key];
-    input.value = String(value);
-    onchange({ ...settings, [key]: value });
+  /** Arrow keys move between tabs, as usual for tab lists. */
+  function onkeydown(e: KeyboardEvent) {
+    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const i = tabs.findIndex(([t]) => t === tab);
+    const next = tabs[(i + step + tabs.length) % tabs.length]![0];
+    show(next);
+    document.getElementById(`tab-${next}`)?.focus();
   }
 </script>
 
-{#snippet field([key, label, min, max, step]: [Key, string, number, number, number])}
-  <label>{label}<input type="number" {min} {max} {step} value={settings[key]} onchange={(e) => set(key, min, max, e.currentTarget)} /></label>
-{/snippet}
-
 <div class="stack">
   <h1>Settings</h1>
-  <section class="card stack">
-    <p class="muted">Wattever uses weight and resistance to calculate your virtual speed on a flat road. FTP determines training load and generated workouts.</p>
-    {#each basic as f}{@render field(f)}{/each}
-    <label class="row">
-      <input type="checkbox" checked={settings.sound} onchange={(e) => onchange({ ...settings, sound: e.currentTarget.checked })} />
-      Beeps before segment changes
-    </label>
-    <label>Voice control
-      <select value={settings.voice} onchange={(e) => onchange({ ...settings, voice: e.currentTarget.value as Settings['voice'] })}>
-        <option value="off">Off</option>
-        <option value="de">German</option>
-        <option value="en">English</option>
-      </select>
-    </label>
-    {#if settings.voice !== 'off'}
-      <p class="muted">
-        While riding, say
-        {#if settings.voice === 'de'}„Pause“, „Weiter“, „Überspringen“, „Härter“ (+5 W) or „Sanfter“ (−5 W)
-        {:else}“Pause”, “Resume”, “Skip”, “Harder” (+5 W) or “Easier” (−5 W){/if}.
-        Recognition runs offline in the browser. The browser asks once for microphone access.
-      </p>
-    {/if}
-    <details>
-      <summary>Advanced</summary>
-      <div class="stack">{#each advanced as f}{@render field(f)}{/each}</div>
-    </details>
-    <div><button onclick={() => onchange({ ...DEFAULTS, theme: settings.theme })}>Reset to defaults</button></div>
-  </section>
-  <section class="card stack">
-    <h2>Backup</h2>
-    {#if folder}
-      <p class="muted">Workouts and rides are saved automatically as files in <code>{folder}</code>, rides also as TCX. Deleted items are kept in the <code>deleted</code> folder.</p>
-      <div class="row"><button onclick={restore}>Restore missing items</button><span role="status">{restored}</span></div>
+  <div class="tabs" role="tablist" aria-label="Settings" tabindex="-1" {onkeydown}>
+    {#each tabs as [name, label]}
+      <button
+        id="tab-{name}"
+        class="ghost"
+        role="tab"
+        aria-selected={tab === name}
+        aria-controls="settings-panel"
+        tabindex={tab === name ? 0 : -1}
+        onclick={() => show(name)}>{label}</button>
+    {/each}
+  </div>
+  <div id="settings-panel" class="stack" role="tabpanel" aria-labelledby="tab-{tab}">
+    {#if tab === 'rider'}
+      <RiderTab {settings} {onchange} />
+    {:else if tab === 'backup'}
+      <BackupTab {folder} error={backupError} {onrestore} onfolders={() => show('folders')} />
+    {:else if tab === 'folders'}
+      <FoldersTab onchange={onfolder} />
     {:else}
-      <p class="muted">The backup folder is not available.</p>
+      <LogsTab />
     {/if}
-  </section>
+  </div>
 </div>
 
 <style>
-  label:not(.row) { display: grid; gap: 0.3rem; max-width: 16rem; }
-  summary { cursor: pointer; margin-bottom: 0.8rem; }
-  select { font: inherit; color: var(--ink); background: var(--page); border: 1px solid var(--axis); border-radius: 6px; padding: 0.45rem 0.55rem; }
+  .tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--grid); flex-wrap: wrap; }
+  .tabs button { border-radius: 8px 8px 0 0; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .tabs button[aria-selected='true'] { border-bottom-color: var(--plan); font-weight: 600; }
 </style>

@@ -2,6 +2,7 @@
   import { onMount, untrack } from 'svelte';
   import type { Backup } from '../lib/backup';
   import { cadenceHint } from '../lib/cadence';
+  import { log } from '../lib/log';
   import type { VoiceCommand } from '../lib/voice/commands';
   import type { VoiceListener, VoiceStatus } from '../lib/voice/listener';
   import { put } from '../lib/db';
@@ -75,6 +76,7 @@
       saveError = '';
     } catch (e) {
       saveError = `Saving failed: ${(e as Error).message}`;
+      log.add('error', saveError);
     }
   }
 
@@ -124,6 +126,7 @@
   function onVoice(command: VoiceCommand) {
     if (done) return;
     const [label, action] = VOICE_ACTIONS[command];
+    log.add('voice', `Heard: ${label}`);
     act(action);
     beep(660, 0.12);
     heard = label;
@@ -148,7 +151,10 @@
       // Loaded only when needed: the recognizer is large
       void import('../lib/voice/listener').then(({ VoiceListener }) => {
         if (closed) return;
-        listener = new VoiceListener(language, onVoice, (s) => (voice = s));
+        listener = new VoiceListener(language, onVoice, (s) => {
+          voice = s;
+          log.add('voice', s.state === 'error' ? s.message : s.state === 'listening' ? 'Listening' : 'Loading speech model');
+        });
         void listener.start();
       });
     }
