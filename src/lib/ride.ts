@@ -91,3 +91,47 @@ export function laps(samples: Sample[]): Lap[] {
     return lap;
   });
 }
+
+export interface RiddenInfo {
+  count: number;
+  /** Start of the latest ride, ISO */
+  last: string;
+}
+
+/** Minimum riding time for a ride to mark its workout as ridden, so a quick false start does not count */
+export const RIDDEN_MIN_SECONDS = 60;
+
+/** How often each workout was ridden on the trainer, by workout id. Simulator rides do not count. */
+export function riddenWorkouts(rides: Ride[]): Map<string, RiddenInfo> {
+  const result = new Map<string, RiddenInfo>();
+  for (const ride of rides) {
+    if (ride.simulated || (ride.samples.at(-1)?.elapsed ?? 0) < RIDDEN_MIN_SECONDS) continue;
+    const info = result.get(ride.workout.id);
+    if (!info) result.set(ride.workout.id, { count: 1, last: ride.startedAt });
+    else {
+      info.count++;
+      if (ride.startedAt > info.last) info.last = ride.startedAt;
+    }
+  }
+  return result;
+}
+
+export interface RideTotals {
+  rides: number;
+  seconds: number;
+  /** Meters */
+  distance: number;
+}
+
+/** Totals over all trainer rides. Simulator rides do not count. */
+export function rideTotals(rides: Ride[]): RideTotals {
+  const totals: RideTotals = { rides: 0, seconds: 0, distance: 0 };
+  for (const ride of rides) {
+    if (ride.simulated) continue;
+    const sum = summarize(ride.samples);
+    totals.rides++;
+    totals.seconds += sum.seconds;
+    totals.distance += sum.distance;
+  }
+  return totals;
+}

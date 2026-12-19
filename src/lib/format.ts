@@ -8,6 +8,13 @@ export function formatDuration(seconds: number): string {
   return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
 }
 
+/** For long totals: "12 h 05 min", or "45 min" below an hour. */
+export function formatHours(seconds: number): string {
+  const minutes = Math.floor(Math.max(0, seconds) / 60);
+  const h = Math.floor(minutes / 60);
+  return h ? `${h.toLocaleString('en-GB')} h ${String(minutes % 60).padStart(2, '0')} min` : `${minutes} min`;
+}
+
 /** Accepts "5:00", "1:05:00", "90s", "5m" and "5" (minutes). Null if invalid. */
 export function parseDuration(input: string): number | null {
   const text = input.trim().toLowerCase().replace(',', '.');

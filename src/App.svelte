@@ -183,7 +183,7 @@
   {#if !loaded}
     <p class="muted">Loading …</p>
   {:else if view.name === 'workouts'}
-    <WorkoutList {workouts} {settings} onsave={saveWorkout} onremove={removeWorkout} onedit={(id) => (view = { name: 'edit', id })} onstart={start} />
+    <WorkoutList {workouts} {rides} {settings} onsave={saveWorkout} onremove={removeWorkout} onedit={(id) => (view = { name: 'edit', id })} onstart={start} />
   {:else if view.name === 'edit'}
     {@const id = view.id}
     {@const workout = workouts.find((w) => w.id === id)}
